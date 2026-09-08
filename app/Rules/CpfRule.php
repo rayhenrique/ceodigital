@@ -17,6 +17,10 @@ class CpfRule implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if ($value === null || $value === '') {
+            return;
+        }
+
         if (! is_string($value) && ! is_numeric($value)) {
             $fail('O campo :attribute informado não é válido.');
             return;

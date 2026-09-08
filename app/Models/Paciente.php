@@ -52,22 +52,34 @@ class Paciente extends Model
     }
 
     /**
-     * Mutator para sanitizar o CPF antes da persistência, garantindo apenas dígitos numéricos.
+     * Mutator para sanitizar o CPF antes da persistência, garantindo apenas dígitos numéricos ou nulo.
      */
     protected function cpf(): Attribute
     {
         return Attribute::make(
-            set: fn (?string $value): ?string => $value !== null ? preg_replace('/\D/', '', $value) : null,
+            set: function (?string $value): ?string {
+                if ($value === null) {
+                    return null;
+                }
+                $digits = preg_replace('/\D/', '', $value);
+                return $digits !== '' ? $digits : null;
+            },
         );
     }
 
     /**
-     * Mutator opcional para sanitizar o CNS antes da persistência, mantendo apenas dígitos numéricos.
+     * Mutator opcional para sanitizar o CNS antes da persistência, mantendo apenas dígitos numéricos ou nulo.
      */
     protected function cns(): Attribute
     {
         return Attribute::make(
-            set: fn (?string $value): ?string => $value !== null ? preg_replace('/\D/', '', $value) : null,
+            set: function (?string $value): ?string {
+                if ($value === null) {
+                    return null;
+                }
+                $digits = preg_replace('/\D/', '', $value);
+                return $digits !== '' ? $digits : null;
+            },
         );
     }
 
@@ -82,17 +94,17 @@ class Paciente extends Model
     }
 
     /**
-     * Accessor para exibir o CPF formatado com pontuação (XXX.XXX.XXX-XX).
+     * Accessor para exibir o CPF formatado com pontuação (XXX.XXX.XXX-XX) ou 'Não informado'.
      */
     protected function cpfFormatado(): Attribute
     {
         return Attribute::make(
             get: function (): string {
-                $raw = (string) $this->cpf;
+                $raw = (string) ($this->cpf ?? '');
                 if (strlen($raw) === 11) {
                     return preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $raw) ?? $raw;
                 }
-                return $raw;
+                return $raw !== '' ? $raw : 'Não informado';
             }
         );
     }

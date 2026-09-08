@@ -93,16 +93,15 @@
                             <!-- CPF -->
                             <div>
                                 <label for="cpf" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                    CPF (11 dígitos) <span class="text-rose-500">*</span>
+                                    CPF (11 dígitos)
                                 </label>
                                 <input type="text" 
                                        id="cpf" 
                                        name="cpf" 
                                        x-model="cpfVal"
                                        @input="mascararCpf($event)"
-                                       required 
                                        maxlength="14" 
-                                       placeholder="000.000.000-00" 
+                                       placeholder="000.000.000-00 (opcional)" 
                                        class="w-full rounded-lg border-slate-300 text-sm font-mono focus:border-teal-500 focus:ring-teal-500 @error('cpf') border-rose-400 bg-rose-50/50 @enderror">
                                 @error('cpf') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                             </div>

@@ -25,8 +25,9 @@ class PacienteFormRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->has('cpf') && is_string($this->cpf)) {
+            $cpfLimpo = preg_replace('/\D/', '', $this->cpf);
             $this->merge([
-                'cpf' => preg_replace('/\D/', '', $this->cpf),
+                'cpf' => $cpfLimpo !== '' ? $cpfLimpo : null,
             ]);
         }
 
@@ -51,7 +52,7 @@ class PacienteFormRequest extends FormRequest
         return [
             'ubs_id' => ['required', 'integer', 'exists:ubs,id'],
             'cpf' => [
-                'required',
+                'nullable',
                 'string',
                 'size:11',
                 new CpfRule(),
@@ -78,7 +79,6 @@ class PacienteFormRequest extends FormRequest
         return [
             'ubs_id.required' => 'A UBS de origem é obrigatória.',
             'ubs_id.exists' => 'A UBS selecionada é inválida.',
-            'cpf.required' => 'O CPF do paciente é obrigatório.',
             'cpf.size' => 'O CPF deve possuir exatamente 11 dígitos numéricos.',
             'cpf.unique' => 'Este CPF já está cadastrado para outro paciente.',
             'cns.size' => 'O Cartão Nacional de Saúde (CNS) deve conter exatamente 15 dígitos.',

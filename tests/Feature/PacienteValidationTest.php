@@ -110,4 +110,95 @@ class PacienteValidationTest extends TestCase
             'cpf' => '52998224725', // Armazenado sem máscara
         ]);
     }
+
+    /**
+     * Testa cadastro com sucesso de paciente sem informar CPF (campo opcional).
+     */
+    public function test_permite_cadastrar_paciente_sem_cpf(): void
+    {
+        $dadosSemCpf = [
+            'nome_completo' => 'Paciente Sem Documento',
+            'cpf' => '',
+            'data_nascimento' => '1995-03-20',
+            'sexo' => 'F',
+            'telefone_1' => '82998881122',
+            'ubs_id' => $this->ubs->id,
+        ];
+
+        $response = $this->actingAs($this->user)
+            ->post(route('pacientes.store'), $dadosSemCpf);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('pacientes', [
+            'nome_completo' => 'Paciente Sem Documento',
+            'cpf' => null,
+        ]);
+    }
+
+    /**
+     * Garante que múltiplos pacientes sem CPF podem ser cadastrados sem colisão de unicidade.
+     */
+    public function test_permite_multiplos_pacientes_sem_cpf_sem_conflito(): void
+    {
+        $paciente1 = Paciente::create([
+            'nome_completo' => 'Primeiro Sem CPF',
+            'cpf' => null,
+            'data_nascimento' => '1990-01-01',
+            'sexo' => 'M',
+            'telefone_1' => '82991110001',
+            'ubs_id' => $this->ubs->id,
+        ]);
+
+        $dadosSegundo = [
+            'nome_completo' => 'Segundo Sem CPF',
+            'cpf' => '',
+            'data_nascimento' => '1992-02-02',
+            'sexo' => 'F',
+            'telefone_1' => '82991110002',
+            'ubs_id' => $this->ubs->id,
+        ];
+
+        $response = $this->actingAs($this->user)
+            ->post(route('pacientes.store'), $dadosSegundo);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('pacientes', [
+            'nome_completo' => 'Segundo Sem CPF',
+            'cpf' => null,
+        ]);
+    }
+
+    /**
+     * Testa atualização de paciente removendo o CPF existente.
+     */
+    public function test_permite_atualizar_paciente_removendo_cpf(): void
+    {
+        $paciente = Paciente::create([
+            'nome_completo' => 'Paciente Com CPF Original',
+            'cpf' => '52998224725',
+            'data_nascimento' => '1980-05-10',
+            'sexo' => 'M',
+            'telefone_1' => '82991113344',
+            'ubs_id' => $this->ubs->id,
+        ]);
+
+        $dadosAtualizados = [
+            'nome_completo' => 'Paciente Agora Sem CPF',
+            'cpf' => '',
+            'data_nascimento' => '1980-05-10',
+            'sexo' => 'M',
+            'telefone_1' => '82991113344',
+            'ubs_id' => $this->ubs->id,
+        ];
+
+        $response = $this->actingAs($this->user)
+            ->put(route('pacientes.update', $paciente), $dadosAtualizados);
+
+        $response->assertRedirect(route('pacientes.show', $paciente));
+        $this->assertDatabaseHas('pacientes', [
+            'id' => $paciente->id,
+            'nome_completo' => 'Paciente Agora Sem CPF',
+            'cpf' => null,
+        ]);
+    }
 }
