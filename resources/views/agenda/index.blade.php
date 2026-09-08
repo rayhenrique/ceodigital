@@ -224,7 +224,7 @@
                                                 <div class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
                                                     <span>CPF: {{ $agendamento->paciente->cpf_formatado }}</span>
                                                     &bull;
-                                                    <span>UBS: {{ $agendamento->paciente->ubs->nome ?? 'N/D' }}</span>
+                                                    <span>UBS: {{ $agendamento->paciente->ubs?->nome ?? 'N/D' }}</span>
                                                 </div>
                                             @else
                                                 <span class="font-bold text-slate-400 block">Paciente não localizado</span>

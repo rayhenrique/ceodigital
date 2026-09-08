@@ -201,4 +201,62 @@ class PacienteValidationTest extends TestCase
             'cpf' => null,
         ]);
     }
+
+    /**
+     * Testa cadastro com sucesso de paciente sem vincular UBS de referência (campo opcional).
+     */
+    public function test_permite_cadastrar_paciente_sem_ubs(): void
+    {
+        $dadosSemUbs = [
+            'nome_completo' => 'Paciente Sem UBS de Origem',
+            'cpf' => '',
+            'data_nascimento' => '1998-07-10',
+            'sexo' => 'F',
+            'telefone_1' => '82992223344',
+            'ubs_id' => '',
+        ];
+
+        $response = $this->actingAs($this->user)
+            ->post(route('pacientes.store'), $dadosSemUbs);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('pacientes', [
+            'nome_completo' => 'Paciente Sem UBS de Origem',
+            'ubs_id' => null,
+        ]);
+    }
+
+    /**
+     * Testa atualização de paciente desvinculando a UBS de referência.
+     */
+    public function test_permite_atualizar_paciente_removendo_ubs(): void
+    {
+        $paciente = Paciente::create([
+            'nome_completo' => 'Paciente Com UBS Original',
+            'cpf' => '52998224725',
+            'data_nascimento' => '1985-04-12',
+            'sexo' => 'M',
+            'telefone_1' => '82993334455',
+            'ubs_id' => $this->ubs->id,
+        ]);
+
+        $dadosAtualizados = [
+            'nome_completo' => 'Paciente Agora Sem UBS',
+            'cpf' => '529.982.247-25',
+            'data_nascimento' => '1985-04-12',
+            'sexo' => 'M',
+            'telefone_1' => '82993334455',
+            'ubs_id' => '',
+        ];
+
+        $response = $this->actingAs($this->user)
+            ->put(route('pacientes.update', $paciente), $dadosAtualizados);
+
+        $response->assertRedirect(route('pacientes.show', $paciente));
+        $this->assertDatabaseHas('pacientes', [
+            'id' => $paciente->id,
+            'nome_completo' => 'Paciente Agora Sem UBS',
+            'ubs_id' => null,
+        ]);
+    }
 }

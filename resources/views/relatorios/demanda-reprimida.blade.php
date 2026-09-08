@@ -159,7 +159,7 @@
                                         <div class="font-bold text-slate-900">{{ $item->paciente->nome_completo }}</div>
                                         <div class="text-slate-400 font-mono">{{ $item->paciente->cpf_formatado }}</div>
                                     </td>
-                                    <td class="px-4 py-3">{{ $item->paciente->ubs->nome ?? 'N/D' }}</td>
+                                    <td class="px-4 py-3">{{ $item->paciente->ubs?->nome ?? 'N/D' }}</td>
                                     <td class="px-4 py-3 font-semibold text-purple-900">{{ $item->especialidade->nome }}</td>
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <span class="font-bold text-slate-800">{{ $item->data_solicitacao->format('d/m/Y') }}</span>

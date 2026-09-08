@@ -125,7 +125,7 @@
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-100">
-                                            {{ $paciente->ubs->nome ?? 'Sem UBS' }}
+                                            {{ $paciente->ubs?->nome ?? 'Sem UBS' }}
                                         </span>
                                         @if($paciente->nome_acs)
                                             <div class="text-[11px] text-slate-400 mt-0.5">ACS: {{ $paciente->nome_acs }}</div>

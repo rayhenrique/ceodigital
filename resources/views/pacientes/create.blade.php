@@ -167,13 +167,12 @@
                             <!-- UBS de Origem -->
                             <div>
                                 <label for="ubs_id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                    UBS de Referência <span class="text-rose-500">*</span>
+                                    UBS de Referência
                                 </label>
                                 <select id="ubs_id" 
                                         name="ubs_id" 
-                                        required 
                                         class="w-full rounded-lg border-slate-300 text-sm focus:border-teal-500 focus:ring-teal-500 @error('ubs_id') border-rose-400 bg-rose-50/50 @enderror">
-                                    <option value="">Selecione a UBS do paciente</option>
+                                    <option value="">Selecione a UBS (opcional)</option>
                                     @foreach($ubsList as $ubs)
                                         <option value="{{ $ubs->id }}" {{ old('ubs_id') == $ubs->id ? 'selected' : '' }}>
                                             {{ $ubs->nome }}

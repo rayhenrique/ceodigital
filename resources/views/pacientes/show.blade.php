@@ -93,7 +93,7 @@
                         </div>
                         <div>
                             <div class="text-xs text-slate-400">UBS de Referência</div>
-                            <div class="font-semibold text-teal-700">{{ $paciente->ubs->nome ?? 'Não vinculada' }}</div>
+                            <div class="font-semibold text-teal-700">{{ $paciente->ubs?->nome ?? 'Não vinculada' }}</div>
                         </div>
                         <div>
                             <div class="text-xs text-slate-400">Agente Comunitário (ACS)</div>

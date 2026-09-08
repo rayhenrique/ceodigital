@@ -37,6 +37,13 @@ class PacienteFormRequest extends FormRequest
                 'cns' => $cnsLimpo !== '' ? $cnsLimpo : null,
             ]);
         }
+
+        if ($this->has('ubs_id')) {
+            $ubsVal = $this->ubs_id;
+            $this->merge([
+                'ubs_id' => ! empty($ubsVal) ? (int) $ubsVal : null,
+            ]);
+        }
     }
 
     /**
@@ -50,7 +57,7 @@ class PacienteFormRequest extends FormRequest
         $pacienteId = $paciente instanceof Paciente ? $paciente->id : (is_numeric($paciente) ? (int) $paciente : null);
 
         return [
-            'ubs_id' => ['required', 'integer', 'exists:ubs,id'],
+            'ubs_id' => ['nullable', 'integer', 'exists:ubs,id'],
             'cpf' => [
                 'nullable',
                 'string',
@@ -77,7 +84,6 @@ class PacienteFormRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'ubs_id.required' => 'A UBS de origem é obrigatória.',
             'ubs_id.exists' => 'A UBS selecionada é inválida.',
             'cpf.size' => 'O CPF deve possuir exatamente 11 dígitos numéricos.',
             'cpf.unique' => 'Este CPF já está cadastrado para outro paciente.',

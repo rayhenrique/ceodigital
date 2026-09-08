@@ -123,7 +123,7 @@
                                         <div class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
                                             <span>CPF: {{ $demanda->paciente->cpf_formatado }}</span>
                                             &bull;
-                                            <span>UBS: {{ $demanda->paciente->ubs->nome ?? 'N/D' }}</span>
+                                            <span>UBS: {{ $demanda->paciente->ubs?->nome ?? 'N/D' }}</span>
                                             &bull;
                                             <span>Tel: {{ $demanda->paciente->telefone_1 }}</span>
                                         </div>

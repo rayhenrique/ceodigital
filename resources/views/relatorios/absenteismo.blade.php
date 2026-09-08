@@ -164,7 +164,7 @@
                                         <div class="text-slate-400 font-mono">{{ $falta->paciente->cpf_formatado }}</div>
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">{{ $falta->paciente->telefone_1 }}</td>
-                                    <td class="px-4 py-3">{{ $falta->paciente->ubs->nome ?? 'N/D' }}</td>
+                                    <td class="px-4 py-3">{{ $falta->paciente->ubs?->nome ?? 'N/D' }}</td>
                                     <td class="px-4 py-3">
                                         <div class="font-semibold text-teal-800">{{ $falta->especialidade->nome }}</div>
                                         <div class="text-slate-500">Dr(a). {{ $falta->dentista->nome }}</div>
