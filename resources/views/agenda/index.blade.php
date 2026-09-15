@@ -422,7 +422,7 @@
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="text-slate-500">Regra de Encaixe:</span>
-                                    <span class="text-rose-700 font-bold">Limite de 2 encaixes/turno</span>
+                                    <span class="text-emerald-700 font-bold">Sem limite por turno</span>
                                 </div>
                             </div>
 

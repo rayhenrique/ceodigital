@@ -24,7 +24,7 @@ O **CEO Digital** é um sistema web corporativo completo, desenvolvido para orga
    - Visualização diária dividida em abas por turno: **Manhã (07h às 12h)**, **Tarde (13h às 18h)** e **Noite (18h às 22h)**.
    - Respeito à grade semanal de turnos configurada por profissional.
    - Bloqueio de agendamento aos domingos.
-   - **Encaixes Extraordinários (RF14):** Modal reativo em Alpine.js com validação de teto máximo de **2 encaixes de urgência por turno**.
+   - **Encaixes Extraordinários (RF14):** Modal reativo em Alpine.js para inclusão extraordinária sem limite de vagas por turno.
 3. **Fila de Espera Regulada (Demanda Reprimida):**
    - Classificação de risco clínica: **Urgente** (prioridade clínica imediata) vs **Normal** (ordem cronológica de entrada).
    - Promoção atômica via transação (`DB::transaction`): conversão de solicitação da fila diretamente em agendamento na agenda do profissional (**RF20**).

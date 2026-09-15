@@ -64,26 +64,13 @@ class AgendamentoService
     }
 
     /**
-     * Realiza a inclusão extraordinária de um agendamento por encaixe (máximo 2 por turno).
+     * Realiza a inclusão extraordinária de um agendamento por encaixe (sem limite de vagas por turno).
      *
      * @param array<string, mixed> $dados
-     * @throws DomainException
      */
     public function realizarEncaixe(array $dados, int $userId): Agendamento
     {
         return DB::transaction(function () use ($dados, $userId): Agendamento {
-            $totalEncaixes = Agendamento::where('dentista_id', $dados['dentista_id'])
-                ->whereDate('data_agendamento', $dados['data_agendamento'])
-                ->where('turno', $dados['turno'])
-                ->where('tipo', 'encaixe')
-                ->whereNotIn('status', ['cancelado'])
-                ->lockForUpdate()
-                ->count();
-
-            if ($totalEncaixes >= 2) {
-                throw new DomainException('Limite de encaixes excedido. Permitido no máximo 2 encaixes por dentista no mesmo turno.');
-            }
-
             $especialidadeId = $dados['especialidade_id'] ?? Dentista::where('id', $dados['dentista_id'])->value('especialidade_id');
 
             return Agendamento::create([
@@ -125,19 +112,7 @@ class AgendamentoService
 
             $tipo = $dadosAgendamento['tipo'] ?? 'normal';
 
-            if ($tipo === 'encaixe') {
-                $totalEncaixes = Agendamento::where('dentista_id', $dadosAgendamento['dentista_id'])
-                    ->whereDate('data_agendamento', $dadosAgendamento['data_agendamento'])
-                    ->where('turno', $dadosAgendamento['turno'])
-                    ->where('tipo', 'encaixe')
-                    ->whereNotIn('status', ['cancelado'])
-                    ->lockForUpdate()
-                    ->count();
-
-                if ($totalEncaixes >= 2) {
-                    throw new DomainException('Limite de encaixes excedido. Permitido no máximo 2 encaixes por dentista no mesmo turno.');
-                }
-            } else {
+            if ($tipo !== 'encaixe') {
                 $data = Carbon::parse($dadosAgendamento['data_agendamento']);
                 $diaSemana = $data->dayOfWeekIso;
 

@@ -28,6 +28,8 @@ class AgendaErrorInvestigationTest extends TestCase
     {
         parent::setUp();
 
+        \Illuminate\Support\Carbon::setTestNow('2026-09-08');
+
         $this->user = User::factory()->create([
             'role' => 'admin',
             'status_ativo' => true,
@@ -55,6 +57,12 @@ class AgendaErrorInvestigationTest extends TestCase
             'sexo' => 'M',
             'telefone_1' => '82999998888',
         ]);
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+        parent::tearDown();
     }
 
     public function test_get_agenda_sem_grade_para_o_dia(): void

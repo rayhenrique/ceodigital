@@ -67,9 +67,9 @@ class AgendamentoEncaixeAuditoriaTest extends TestCase
     }
 
     /**
-     * Testa o limite máximo de 2 encaixes por dentista no mesmo turno (RF14).
+     * Testa que encaixes extraordinários não possuem limite máximo por dentista no mesmo turno.
      */
-    public function test_limite_maximo_de_dois_encaixes_por_turno(): void
+    public function test_encaixes_sem_limite_por_turno(): void
     {
         $service = app(AgendamentoService::class);
 
@@ -122,17 +122,17 @@ class AgendamentoEncaixeAuditoriaTest extends TestCase
 
         $this->assertEquals('encaixe', $encaixe2->tipo);
 
-        // 3º Encaixe - DEVE ser rejeitado por violar o limite máximo de 2 encaixes
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Limite de encaixes excedido');
-
-        $service->realizarEncaixe([
+        // 3º Encaixe - Também DEVE suceder (sem limite de encaixes)
+        $encaixe3 = $service->realizarEncaixe([
             'paciente_id' => $paciente3->id,
             'dentista_id' => $this->dentista->id,
             'data_agendamento' => $this->dataTeste,
             'turno' => 'manha',
-            'observacoes' => 'Tentativa de 3º encaixe',
+            'observacoes' => '3º encaixe permitido sem restrição de limite',
         ], $this->user->id);
+
+        $this->assertEquals('encaixe', $encaixe3->tipo);
+        $this->assertDatabaseCount('agendamentos', 3);
     }
 
     /**
