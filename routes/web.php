@@ -10,6 +10,7 @@ use App\Http\Controllers\DentistaController;
 use App\Http\Controllers\EspecialidadeController;
 use App\Http\Controllers\FeriadoController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\NovidadeController;
 use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RelatorioController;
@@ -72,6 +73,10 @@ Route::middleware('auth')->group(function () {
     Route::get('especialidades', [EspecialidadeController::class, 'index'])->name('especialidades.index');
     Route::get('dentistas', [DentistaController::class, 'index'])->name('dentistas.index');
     Route::get('feriados', [FeriadoController::class, 'index'])->name('feriados.index');
+
+    // Central de Novidades e Controle de Versões (Changelog)
+    Route::get('novidades', [NovidadeController::class, 'index'])->name('novidades.index');
+    Route::post('novidades/marcar-lida', [NovidadeController::class, 'marcarLida'])->name('novidades.marcar-lida');
 
     /*
     |--------------------------------------------------------------------------

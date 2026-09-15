@@ -82,6 +82,16 @@
             </x-slot>
             Relatórios & Indicadores
         </x-sidebar-nav-link>
+
+        <x-sidebar-nav-link :href="route('novidades.index')" :active="request()->routeIs('novidades.*')">
+            <x-slot name="icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </x-slot>
+            <div class="flex items-center justify-between w-full">
+                <span>Novidades & Versões</span>
+                <span class="px-1.5 py-0.2 text-[10px] font-black bg-teal-100 text-teal-800 rounded border border-teal-200">v{{ config('changelog.versao_atual', '1.0.0') }}</span>
+            </div>
+        </x-sidebar-nav-link>
     </nav>
 </div>
 

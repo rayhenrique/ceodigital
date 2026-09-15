@@ -110,8 +110,11 @@
             <!-- Footer -->
             <footer class="bg-white border-t border-slate-200 py-4 no-print text-center text-xs text-slate-500">
                 <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-                    <div>
-                        CEO Digital &copy; {{ date('Y') }} - Sistema Municipal de Especialidades Odontológicas (SUS)
+                    <div class="flex items-center gap-2">
+                        <span>CEO Digital &copy; {{ date('Y') }} - Sistema Municipal de Especialidades Odontológicas (SUS)</span>
+                        <a href="{{ route('novidades.index') }}" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 transition" title="Ver novidades e histórico de versões">
+                            v{{ config('changelog.versao_atual', '1.0.0') }}
+                        </a>
                     </div>
                     <div>
                         Desenvolvido por <a href="https://kltecnologia.com" target="_blank" rel="noopener noreferrer" class="font-medium text-teal-600 hover:text-teal-700 hover:underline transition">KL Tecnologia</a>
@@ -119,5 +122,8 @@
                 </div>
             </footer>
         </div>
+
+        <!-- Modal de Novidades (Apresentação no Primeiro Login) -->
+        @include('layouts.partials.modal-novidades')
     </body>
 </html>

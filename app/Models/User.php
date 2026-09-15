@@ -27,6 +27,7 @@ class User extends Authenticatable
         'password',
         'role',
         'status_ativo',
+        'ultima_versao_lida',
     ];
 
     /**

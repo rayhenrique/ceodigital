@@ -1,0 +1,93 @@
+# Controle de Versões e Registro de Entregas (Changelog) - CEO Digital
+
+Este documento registra todo o histórico de engenharia, melhorias arquiteturais, novas funcionalidades e correções implementadas no **CEO Digital** (Sistema de Gestão e Regulação Odontológica Especializada do SUS), desde o lançamento inicial até a operação contínua em produção.
+
+---
+
+## 📌 Sumário de Versões
+
+- [v1.3.0 (15/09/2026) - Módulo de Feriados, Recálculo da Taxa de Ocupação & Controle de Versões](#v130---15092026)
+- [v1.2.0 (12/09/2026) - Flexibilização SUS, Encaixes Extraordinários & Carga de Dados Real](#v120---12092026)
+- [v1.1.0 (08/09/2026) - Nova Arquitetura de Layout (Sidebar Fixa), Responsividade Total & Gestão de Acessos](#v110---08092026)
+- [v1.0.0 (05/09/2026) - Lançamento da Plataforma CEO Digital (Arquitetura SUS)](#v100---05092026)
+
+---
+
+## [v1.3.0] - 15/09/2026
+### 🎯 Foco: Módulo de Feriados, Otimização da Taxa de Ocupação Real e Sistema de Release Notes
+
+#### 🚀 Novas Funcionalidades
+- **Módulo de Feriados e Recessos da Agenda:**
+  - Criação da tabela e model `feriados` com classificação por abrangência (`nacional`, `estadual`, `municipal` e `ponto_facultativo`).
+  - Sincronizador inteligente de feriados nacionais e móveis com cálculo automatizado a partir da data da Páscoa (Carnaval, Sexta-feira Santa e Corpus Christi).
+  - Gestão administrativa completa (CRUD) para inclusão de feriados municipais e pontos facultativos locais.
+- **Otimização Matemática da Taxa de Ocupação Real:**
+  - Desconsideração da capacidade semanal de dentistas em dias marcados com feriado e bloqueio total.
+  - O cálculo mensal da taxa de ocupação passa a refletir estritamente os dias efetivamente úteis trabalhados, eliminando vagas ociosas artificiais no denominador.
+- **Trava de Segurança Operacional:**
+  - Bloqueio automático de agendamentos e encaixes em datas comemorativas ou feriados com aviso amigável ao operador.
+- **Destaque Visual no Calendário Mensal:**
+  - Célula com tom diferenciado em roxo/índigo, badge comemorativo e aviso *"Sem expediente"*.
+  - Nova legenda explicativa no rodapé do mapa mensal.
+- **Sistema de Controle de Versões & Notificação de Primeiro Login:**
+  - Modal automático em Alpine.js exibindo as novidades e melhorias no primeiro acesso de cada usuário após uma atualização.
+  - Tela dedicada de histórico de versões (`/novidades`).
+  - Rastreamento por usuário via coluna `users.ultima_versao_lida`.
+
+---
+
+## [v1.2.0] - 12/09/2026
+### 🎯 Foco: Flexibilização SUS, Encaixes Extraordinários e Carga de Dados Municipais
+
+#### 🚀 Novas Funcionalidades & Ajustes
+- **Atendimento de Encaixe Extraordinário Sem Limite (RF14):**
+  - Remoção de travas de limite de vagas para pacientes de encaixe, permitindo que a recepção atenda urgências sem restrições de turno.
+  - Transação atômica (`DB::transaction`) com registro formal de auditoria.
+- **Flexibilização de Cadastro para Acesso Universal (SUS):**
+  - Torna os campos de **CPF** e **UBS de Referência** opcionais no cadastro e edição de pacientes, garantindo atendimento imediato a cidadãos em situação de vulnerabilidade, crianças ou sem documentação no momento.
+- **Importação de Dados Oficiais de Teotônio Vilela/AL:**
+  - Script automatizado de carga e normalização das 19 Unidades Básicas de Saúde (UBS) do município.
+  - Vinculação de equipes e base histórica de pacientes.
+
+---
+
+## [v1.1.0] - 08/09/2026
+### 🎯 Foco: Experiência do Usuário (UX), Nova Sidebar Fixa e Responsividade Total
+
+#### 🚀 Melhorias de Interface & Arquitetura
+- **Nova Sidebar Lateral Fixa:**
+  - Migração de layout da barra superior legada para uma barra lateral fixa no Desktop com navegação segmentada em:
+    - *Atendimento & Fluxo*
+    - *Cadastros Clínicos*
+    - *Inteligência & Gestão*
+    - *Administração*
+  - Gaveta retrátil off-canvas para smartphones e tablets com suporte a toque e backdrop blur.
+- **Gestão de Segurança e Acessos:**
+  - Recurso para o Administrador redefinir a senha de qualquer usuário/operador diretamente pelo painel administrativo.
+  - Políticas de autorização rigorosas (`UserPolicy` e middleware `admin`).
+- **Filtros Dinâmicos e Usabilidade:**
+  - Busca rápida de pacientes por nome, CPF e UBS de referência com máscaras reativas de formulário.
+  - Modal de confirmação seguro para exclusão de registros com travas de integridade referencial.
+
+---
+
+## [v1.0.0] - 05/09/2026
+### 🎯 Foco: Lançamento Inicial da Plataforma CEO Digital
+
+#### 🏛 Núcleo do Sistema (Core)
+- **Recepção e Fluxo do Dia em Tempo Real:**
+  - Fila dinâmica de recepção com registro de chegada e transição de status (`Agendado` ➔ `Presente` ➔ `Em Atendimento` ➔ `Concluído` / `Falta`).
+  - Abas operacionais divididas por turnos: Manhã (07h-12h), Tarde (13h-18h) e Noite (18h-22h).
+- **Regulação e Demanda Reprimida (Fila de Espera):**
+  - Cadastro de solicitações com classificação de risco clínico (**Urgente** vs **Normal**).
+  - Promoção atômica direta da fila para a agenda do cirurgião-dentista especialista.
+- **Prontuário Odontológico & Cadastro:**
+  - Validação estrita de dígitos verificadores do CPF (`CpfRule`) e higienização automática (`11 dígitos numéricos`).
+- **Grades Operacionais dos Dentistas:**
+  - Configuração de capacidade e turnos por profissional e especialidade.
+- **Relatórios Gerenciais Prontos para Impressão (`@media print`):**
+  - Indicador de Absenteísmo e Taxa de Faltas por UBS de origem.
+  - Produção Odontológica individualizada por dentista e especialidade.
+  - Tempo médio de espera na fila regulada.
+- **Segurança & Trilha Imutável de Auditoria (RF24):**
+  - Observer universal (`AuditoriaObserver`) registrando IP, navegador e snapshots JSON de modificações com mascaramento de senhas.
