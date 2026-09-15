@@ -8,6 +8,7 @@ use App\Models\Agendamento;
 use App\Models\DemandaReprimida;
 use App\Models\Dentista;
 use App\Models\DentistaGrade;
+use App\Models\Feriado;
 use App\Models\Paciente;
 use App\Models\User;
 use App\Observers\AuditoriaObserver;
@@ -42,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
         DemandaReprimida::observe(AuditoriaObserver::class);
         Dentista::observe(AuditoriaObserver::class);
         DentistaGrade::observe(AuditoriaObserver::class);
+        Feriado::observe(AuditoriaObserver::class);
         User::observe(AuditoriaObserver::class);
     }
 }

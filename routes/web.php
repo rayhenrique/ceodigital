@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandaReprimidaController;
 use App\Http\Controllers\DentistaController;
 use App\Http\Controllers\EspecialidadeController;
+use App\Http\Controllers\FeriadoController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\ProfileController;
@@ -67,9 +68,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/demanda-reprimida', [RelatorioController::class, 'demandaReprimida'])->name('demanda-reprimida');
     });
 
-    // Especialidades e Dentistas (Visualização para Operadores)
+    // Especialidades, Dentistas e Feriados (Visualização para Operadores)
     Route::get('especialidades', [EspecialidadeController::class, 'index'])->name('especialidades.index');
     Route::get('dentistas', [DentistaController::class, 'index'])->name('dentistas.index');
+    Route::get('feriados', [FeriadoController::class, 'index'])->name('feriados.index');
 
     /*
     |--------------------------------------------------------------------------
@@ -90,6 +92,14 @@ Route::middleware('auth')->group(function () {
         Route::get('dentistas/{dentista}/edit', [DentistaController::class, 'edit'])->name('dentistas.edit');
         Route::put('dentistas/{dentista}', [DentistaController::class, 'update'])->name('dentistas.update');
         Route::delete('dentistas/{dentista}', [DentistaController::class, 'destroy'])->name('dentistas.destroy');
+
+        // Gestão de Feriados e Recessos da Agenda
+        Route::get('feriados/create', [FeriadoController::class, 'create'])->name('feriados.create');
+        Route::post('feriados', [FeriadoController::class, 'store'])->name('feriados.store');
+        Route::get('feriados/{feriado}/edit', [FeriadoController::class, 'edit'])->name('feriados.edit');
+        Route::put('feriados/{feriado}', [FeriadoController::class, 'update'])->name('feriados.update');
+        Route::delete('feriados/{feriado}', [FeriadoController::class, 'destroy'])->name('feriados.destroy');
+        Route::post('feriados/importar-nacionais', [FeriadoController::class, 'importarNacionais'])->name('feriados.importar-nacionais');
 
         // Gestão de Usuários do Sistema
         Route::resource('users', UserController::class);

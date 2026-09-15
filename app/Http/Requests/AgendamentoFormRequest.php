@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Models\Dentista;
 use App\Models\DentistaGrade;
+use App\Models\Feriado;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -81,6 +82,19 @@ class AgendamentoFormRequest extends FormRequest
 
             if ($diaSemana === 7) {
                 $v->errors()->add('data_agendamento', 'O CEO não realiza agendamentos aos domingos.');
+                return;
+            }
+
+            // Validação de feriado / recesso cadastrado
+            $feriado = Feriado::whereDate('data', $carbonData->toDateString())
+                ->where('bloqueia_agendamento', true)
+                ->first();
+
+            if ($feriado) {
+                $v->errors()->add(
+                    'data_agendamento',
+                    "A data informada coincide com o feriado/recesso '{$feriado->descricao}'. Não há atendimentos agendados neste dia."
+                );
                 return;
             }
 

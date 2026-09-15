@@ -8,6 +8,7 @@ use App\Models\Agendamento;
 use App\Models\DemandaReprimida;
 use App\Models\Dentista;
 use App\Models\DentistaGrade;
+use App\Models\Feriado;
 use DomainException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,17 @@ class AgendamentoService
         return DB::transaction(function () use ($dados, $userId): Agendamento {
             $data = Carbon::parse($dados['data_agendamento']);
             $diaSemana = $data->dayOfWeekIso;
+
+            // Validação de feriado / recesso
+            $feriado = Feriado::whereDate('data', $data->toDateString())
+                ->where('bloqueia_agendamento', true)
+                ->first();
+
+            if ($feriado) {
+                throw new DomainException(
+                    "Não é permitido realizar agendamentos em dias de feriado ou recesso ({$feriado->descricao})."
+                );
+            }
 
             // Busca a capacidade padrão da grade do dentista
             $grade = DentistaGrade::where('dentista_id', $dados['dentista_id'])
@@ -71,6 +83,17 @@ class AgendamentoService
     public function realizarEncaixe(array $dados, int $userId): Agendamento
     {
         return DB::transaction(function () use ($dados, $userId): Agendamento {
+            // Validação de feriado / recesso
+            $feriado = Feriado::whereDate('data', $dados['data_agendamento'])
+                ->where('bloqueia_agendamento', true)
+                ->first();
+
+            if ($feriado) {
+                throw new DomainException(
+                    "Não é permitido realizar encaixes em dias de feriado ou recesso ({$feriado->descricao})."
+                );
+            }
+
             $especialidadeId = $dados['especialidade_id'] ?? Dentista::where('id', $dados['dentista_id'])->value('especialidade_id');
 
             return Agendamento::create([
@@ -241,6 +264,11 @@ class AgendamentoService
         $primeiroDiaGrade = $dataInicioMes->copy()->startOfWeek(Carbon::MONDAY);
         $ultimoDiaGrade = $dataFimMes->copy()->endOfWeek(Carbon::SUNDAY);
 
+        // Consulta de feriados no intervalo exibido no calendário
+        $feriadosNoPeriodo = Feriado::whereBetween('data', [$primeiroDiaGrade->toDateString(), $ultimoDiaGrade->toDateString()])
+            ->get()
+            ->keyBy(fn (Feriado $f) => $f->data->toDateString());
+
         $diasGrade = [];
         $cursor = $primeiroDiaGrade->copy();
 
@@ -255,10 +283,17 @@ class AgendamentoService
             $diaSemanaIso = $cursor->dayOfWeekIso;
             $isMesAtual = $cursor->month === $mes;
 
+            /** @var \App\Models\Feriado|null $feriadoDia */
+            $feriadoDia = $feriadosNoPeriodo->get($dataStr);
+            $isFeriado = $feriadoDia !== null;
+            $bloqueiaAtendimento = $isFeriado && $feriadoDia->bloqueia_agendamento;
+
             /** @var \Illuminate\Support\Collection<int, Agendamento> $agendamentosDia */
             $agendamentosDia = $agendamentosPorData->get($dataStr, collect());
             $totalAgendados = $agendamentosDia->count();
-            $capacidadeDia = $capacidadePorDiaSemana[$diaSemanaIso] ?? 0;
+
+            // Se for feriado com bloqueio, a capacidade operacional do dia é zerada para não inflar o mês
+            $capacidadeDia = $bloqueiaAtendimento ? 0 : ($capacidadePorDiaSemana[$diaSemanaIso] ?? 0);
 
             $concluidosDia = $agendamentosDia->where('status', 'concluido')->count();
             $faltasDia = $agendamentosDia->where('status', 'falta')->count();
@@ -270,7 +305,13 @@ class AgendamentoService
                 $totalFaltas += $faltasDia;
             }
 
-            if ($capacidadeDia > 0) {
+            if ($isFeriado) {
+                $percentual = $capacidadeDia > 0 ? (int) round(($totalAgendados / $capacidadeDia) * 100) : 0;
+                $nivel = 'feriado';
+                $corBadge = 'bg-purple-100 text-purple-800 border-purple-200';
+                $corBarra = 'bg-purple-500';
+                $textoStatus = $feriadoDia->descricao;
+            } elseif ($capacidadeDia > 0) {
                 $percentual = (int) round(($totalAgendados / $capacidadeDia) * 100);
                 if ($percentual >= 100) {
                     $nivel = 'lotado';
@@ -312,6 +353,14 @@ class AgendamentoService
                 'is_mes_atual' => $isMesAtual,
                 'is_hoje' => $cursor->isToday(),
                 'is_passado' => $cursor->isPast() && ! $cursor->isToday(),
+                'is_feriado' => $isFeriado,
+                'feriado' => $feriadoDia ? [
+                    'id' => $feriadoDia->id,
+                    'descricao' => $feriadoDia->descricao,
+                    'tipo' => $feriadoDia->tipo,
+                    'tipo_formatado' => $feriadoDia->tipo_formatado,
+                    'bloqueia_agendamento' => $feriadoDia->bloqueia_agendamento,
+                ] : null,
                 'capacidade' => $capacidadeDia,
                 'total_agendados' => $totalAgendados,
                 'total_encaixes' => $agendamentosDia->where('tipo', 'encaixe')->count(),

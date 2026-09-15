@@ -211,12 +211,12 @@
                 <div class="grid grid-cols-7 divide-x divide-y divide-slate-200">
                     @foreach($mapa['dias_grade'] as $dia)
                         <div class="min-h-[115px] sm:min-h-[135px] p-2 sm:p-2.5 flex flex-col justify-between transition relative group 
-                            {{ ! $dia['is_mes_atual'] ? 'bg-slate-50/70 opacity-40' : ($dia['is_hoje'] ? 'bg-teal-50/30' : 'bg-white hover:bg-slate-50/80') }}">
+                            {{ ! $dia['is_mes_atual'] ? 'bg-slate-50/70 opacity-40' : ($dia['is_feriado'] ? 'bg-purple-50/40 hover:bg-purple-50/70' : ($dia['is_hoje'] ? 'bg-teal-50/30' : 'bg-white hover:bg-slate-50/80')) }}">
                             
                             <!-- Topo do Card do Dia -->
                             <div class="flex items-start justify-between gap-1">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="text-sm sm:text-base font-bold {{ $dia['is_hoje'] ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-teal-600 text-white flex items-center justify-center' : ($dia['is_mes_atual'] ? 'text-slate-800' : 'text-slate-400') }}">
+                                    <span class="text-sm sm:text-base font-bold {{ $dia['is_hoje'] ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-teal-600 text-white flex items-center justify-center' : ($dia['is_feriado'] ? 'text-purple-900' : ($dia['is_mes_atual'] ? 'text-slate-800' : 'text-slate-400')) }}">
                                         {{ $dia['dia'] }}
                                     </span>
                                     @if($dia['is_hoje'])
@@ -224,8 +224,13 @@
                                     @endif
                                 </div>
 
-                                <!-- Badge de Status de Lotação -->
-                                @if($dia['is_mes_atual'] && $dia['capacidade'] > 0)
+                                <!-- Badge de Status de Lotação / Feriado -->
+                                @if($dia['is_mes_atual'] && $dia['is_feriado'])
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $dia['cor_badge'] }}" title="{{ $dia['texto_status'] }}">
+                                        <svg class="w-3 h-3 me-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                        Feriado
+                                    </span>
+                                @elseif($dia['is_mes_atual'] && $dia['capacidade'] > 0)
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $dia['cor_badge'] }}">
                                         {{ $dia['texto_status'] }}
                                     </span>
@@ -236,7 +241,20 @@
 
                             <!-- Miolo do Card: Ocupação e Números -->
                             <div class="my-1 sm:my-2 space-y-1">
-                                @if($dia['is_mes_atual'] && $dia['capacidade'] > 0)
+                                @if($dia['is_mes_atual'] && $dia['is_feriado'])
+                                    <!-- Informações do Feriado / Recesso -->
+                                    <div class="text-[11px] font-bold text-purple-900 leading-snug truncate" title="{{ $dia['texto_status'] }}">
+                                        {{ $dia['texto_status'] }}
+                                    </div>
+                                    <div class="text-[10px] text-purple-600 font-medium">
+                                        {{ $dia['feriado']['tipo_formatado'] ?? 'Recesso' }} • Sem expediente
+                                    </div>
+                                    @if($dia['total_agendados'] > 0)
+                                        <div class="text-[10px] text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
+                                            <strong>{{ $dia['total_agendados'] }}</strong> agendamento(s)
+                                        </div>
+                                    @endif
+                                @elseif($dia['is_mes_atual'] && $dia['capacidade'] > 0)
                                     <div class="flex items-baseline justify-between text-xs">
                                         <span class="font-bold text-slate-800">
                                             {{ $dia['total_agendados'] }} <span class="text-slate-400 font-normal">/ {{ $dia['capacidade'] }}</span>
@@ -277,7 +295,7 @@
                             <!-- Rodapé do Card: Link direto para a Agenda Diária -->
                             <div class="pt-1 border-t border-slate-100/80 flex items-center justify-between">
                                 <a href="{{ route('agenda.index', ['data' => $dia['data']]) }}" 
-                                   class="text-[11px] font-bold text-teal-700 hover:text-teal-900 transition flex items-center gap-0.5">
+                                   class="text-[11px] font-bold {{ $dia['is_feriado'] ? 'text-purple-700 hover:text-purple-900' : 'text-teal-700 hover:text-teal-900' }} transition flex items-center gap-0.5">
                                     <span>Abrir dia</span>
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                 </a>
@@ -310,6 +328,10 @@
                     <div class="flex items-center gap-1.5">
                         <span class="w-3 h-3 rounded-full bg-rose-500"></span>
                         <span><strong>Lotado:</strong> 100% de ocupação ou acima</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+                        <span><strong>Feriado / Recesso:</strong> Capacidade zerada</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <span class="w-3 h-3 rounded-full bg-slate-300"></span>
