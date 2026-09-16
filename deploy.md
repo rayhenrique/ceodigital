@@ -239,22 +239,104 @@ Para que o Laravel processe filas, lembretes e rotinas automáticas de faltas e 
 
 ---
 
-## 🔄 FASE 5: Script de Atualização Rápida (Futuros Deploys)
+## 🔄 FASE 5: Repositório Privado e Deploy sem Senha
 
-Sempre que você fizer alterações no código e subir para o GitHub, basta entrar no terminal da VPS e rodar estes comandos para atualizar o sistema em segundos:
+Para tornar o repositório privado e rodar o deploy sem erros e **sem pedir usuário/senha**, a melhor prática da indústria é usar uma **Deploy Key (SSH)** com o `safe.directory` configurado no Git da VPS.
+
+### Passo 1: Tornar o Repositório Privado no GitHub
+1. Acesse o seu repositório: `https://github.com/rayhenrique/ceodigital`.
+2. Clique na aba **Settings** (Configurações).
+3. Role até o final da página até a seção **Danger Zone**.
+4. Em **Change repository visibility**, clique em **Change visibility** -> Selecione **Make private**.
+5. Confirme digitando o nome do repositório.
+
+---
+
+### Passo 2: Configurar Chave SSH (Deploy Key) na VPS (Única vez)
+No terminal da VPS (como `root`):
+
+1. Gere a chave SSH (caso ainda não tenha gerado na VPS):
+   ```bash
+   ssh-keygen -t ed25519 -C "deploy-ceodigital"
+   ```
+   *(Pressione `Enter` em todas as perguntas para manter os caminhos padrão e sem passphrase)*.
+
+2. Exiba a chave pública gerada e copie todo o conteúdo retornado:
+   ```bash
+   cat ~/.ssh/id_ed25519.pub
+   ```
+
+3. No GitHub:
+   - Vá no seu repositório privado -> **Settings** -> **Deploy keys** (no menu lateral esquerdo).
+   - Clique em **Add deploy key**.
+   - **Title:** `VPS Hostinger CloudPanel`
+   - **Key:** Cole o conteúdo copiado da chave pública.
+   - Deixe desmarcado "Allow write access" (apenas leitura é suficiente para deploy seguro).
+   - Clique em **Add key**.
+
+4. Teste a autenticação da VPS com o GitHub:
+   ```bash
+   ssh -T git@github.com
+   ```
+   *(Digite `yes` se perguntar se confia no host. A mensagem esperada será: `Hi rayhenrique/ceodigital! You've successfully authenticated...`)*.
+
+5. Evite o erro `dubious ownership` do Git na VPS (já que a pasta pertence ao usuário do CloudPanel):
+   ```bash
+   git config --global --add safe.directory /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+   ```
+
+6. Altere a URL do repositório na pasta do projeto para SSH:
+   ```bash
+   cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+   git remote set-url origin git@github.com:rayhenrique/ceodigital.git
+   ```
+
+---
+
+### Passo 3: Executar o Deploy Automatizado
+
+Agora você pode rodar os comandos sem pedir nenhuma senha. Para facilitar ainda mais, você pode criar um script executável:
 
 ```bash
+cat << 'EOF' > /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
+#!/bin/bash
+set -e
+
+echo "🚀 Iniciando deploy do CEO Digital..."
 cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+
+echo "📥 Atualizando código..."
 git pull origin main
+
+echo "📦 Instalando dependências PHP..."
 composer install --no-dev --optimize-autoloader
+
+echo "🗄️ Executando migrações..."
 php artisan migrate --force
+
+echo "🎨 Compilando assets frontend..."
 npm run build
+
+echo "⚡ Limpando e recriando caches de alta performance..."
 php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+
+echo "🔒 Ajustando permissões de usuário..."
 chown -R kltecnologia-ceodigital:kltecnologia-ceodigital .
+
+echo "✅ Deploy concluído com sucesso!"
+EOF
+
+chmod +x /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
 ```
+
+A partir de agora, para atualizar sua aplicação a qualquer momento, basta rodar um único comando:
+```bash
+/home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
+```
+Ou executar o bloco diretamente sem interrupções!
 
 ---
 
