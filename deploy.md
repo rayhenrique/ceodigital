@@ -252,50 +252,75 @@ Para tornar o repositório privado e rodar o deploy sem erros e **sem pedir usu�
 
 ---
 
-### Passo 2: Configurar Chave SSH (Deploy Key) na VPS (Única vez)
-No terminal da VPS (como `root`):
+### Passo 2: Configurar Chave SSH (Deploy Key) para o Usuário do Site
 
-1. Gere a chave SSH (caso ainda não tenha gerado na VPS):
-   ```bash
-   ssh-keygen -t ed25519 -C "deploy-ceodigital"
-   ```
-   *(Pressione `Enter` em todas as perguntas para manter os caminhos padrão e sem passphrase)*.
+No CloudPanel, a aplicação roda sob o usuário isolado do site (**`kltecnologia-ceodigital`**). Se gerarmos a chave ou rodarmos comandos como `root`, os arquivos e caches criados ficam com permissão de `root`, quebrando o PHP-FPM / Nginx com erro 500, e a chave SSH não é encontrada pelo usuário do site.
 
-2. Exiba a chave pública gerada e copie todo o conteúdo retornado:
-   ```bash
-   cat ~/.ssh/id_ed25519.pub
-   ```
+Portanto, alterne para o usuário do site antes de configurar:
 
-3. No GitHub:
-   - Vá no seu repositório privado -> **Settings** -> **Deploy keys** (no menu lateral esquerdo).
-   - Clique em **Add deploy key**.
-   - **Title:** `VPS Hostinger CloudPanel`
-   - **Key:** Cole o conteúdo copiado da chave pública.
-   - Deixe desmarcado "Allow write access" (apenas leitura é suficiente para deploy seguro).
-   - Clique em **Add key**.
+#### 1. Alternar para o usuário do site
+Se estiver conectado via SSH como `root`:
+```bash
+su - kltecnologia-ceodigital
+```
+*(Você agora estará no diretório `/home/kltecnologia-ceodigital` como o usuário correto)*.
 
-4. Teste a autenticação da VPS com o GitHub:
-   ```bash
-   ssh -T git@github.com
-   ```
-   *(Digite `yes` se perguntar se confia no host. A mensagem esperada será: `Hi rayhenrique/ceodigital! You've successfully authenticated...`)*.
+#### 2. Gerar a chave SSH do usuário
+```bash
+ssh-keygen -t ed25519 -C "deploy-ceodigital"
+```
+*(Pressione `Enter` em todas as perguntas para salvar em `/home/kltecnologia-ceodigital/.ssh/id_ed25519` sem passphrase)*.
 
-5. Evite o erro `dubious ownership` do Git na VPS (já que a pasta pertence ao usuário do CloudPanel):
-   ```bash
-   git config --global --add safe.directory /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-   ```
+#### 3. Exibir e copiar a chave pública
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+> Copie todo o conteúdo exibido (começa com `ssh-ed25519 AAAA...` e termina com `deploy-ceodigital`).
 
-6. Altere a URL do repositório na pasta do projeto para SSH:
-   ```bash
-   cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-   git remote set-url origin git@github.com:rayhenrique/ceodigital.git
-   ```
+#### 4. Cadastrar no GitHub
+- Acesse seu repositório privado no GitHub -> **Settings** -> **Deploy keys** (menu lateral esquerdo).
+- Clique em **Add deploy key**.
+- **Title:** `VPS Hostinger CloudPanel`
+- **Key:** Cole a chave pública copiada.
+- Deixe desmarcado "Allow write access" (apenas leitura é suficiente).
+- Clique em **Add key**.
+
+#### 5. Testar a conexão com o GitHub
+Ainda logado como `kltecnologia-ceodigital`:
+```bash
+ssh -T git@github.com
+```
+*(Digite `yes` quando perguntar "Are you sure you want to continue connecting...". O retorno esperado será: `Hi rayhenrique/ceodigital! You've successfully authenticated...`)*.
+
+#### 6. Atualizar a URL do repositório para SSH
+```bash
+cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+git remote set-url origin git@github.com:rayhenrique/ceodigital.git
+```
 
 ---
 
-### Passo 3: Executar o Deploy Automatizado
+### Passo 3: Executar o Deploy Automatizado (como usuário do site)
 
-Agora você pode rodar os comandos sem pedir nenhuma senha. Para facilitar ainda mais, você pode criar um script executável:
+Como você está executando como `kltecnologia-ceodigital`, todos os arquivos, dependências do composer, caches e builds do Vite já pertencerão nativamente ao usuário do CloudPanel:
+
+```bash
+cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+git pull origin main
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+npm run build
+php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+> [!TIP]
+> Executando como o usuário do site (`kltecnologia-ceodigital`), o comando `chown` não é necessário porque todos os novos arquivos criados já pertencem a ele automaticamente! Se você estiver como `root` e rodar deploys, teria que rodar `chown -R kltecnologia-ceodigital:kltecnologia-ceodigital .` para corrigir a propriedade.
+
+#### Criar script de atualização rápida `deploy.sh`
+Para atualizar a aplicação a qualquer momento como `kltecnologia-ceodigital`, crie o script:
 
 ```bash
 cat << 'EOF' > /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
@@ -305,7 +330,7 @@ set -e
 echo "🚀 Iniciando deploy do CEO Digital..."
 cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
 
-echo "📥 Atualizando código..."
+echo "📥 Atualizando código do GitHub..."
 git pull origin main
 
 echo "📦 Instalando dependências PHP..."
@@ -317,14 +342,11 @@ php artisan migrate --force
 echo "🎨 Compilando assets frontend..."
 npm run build
 
-echo "⚡ Limpando e recriando caches de alta performance..."
+echo "⚡ Otimizando caches da aplicação..."
 php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-
-echo "🔒 Ajustando permissões de usuário..."
-chown -R kltecnologia-ceodigital:kltecnologia-ceodigital .
 
 echo "✅ Deploy concluído com sucesso!"
 EOF
@@ -332,11 +354,10 @@ EOF
 chmod +x /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
 ```
 
-A partir de agora, para atualizar sua aplicação a qualquer momento, basta rodar um único comando:
+A partir de agora, logado como `kltecnologia-ceodigital`, basta rodar:
 ```bash
-/home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
+./deploy.sh
 ```
-Ou executar o bloco diretamente sem interrupções!
 
 ---
 
