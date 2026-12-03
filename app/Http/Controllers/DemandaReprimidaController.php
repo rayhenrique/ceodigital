@@ -24,21 +24,22 @@ class DemandaReprimidaController extends Controller
     ) {}
 
     /**
-     * Listagem da fila de espera / demanda reprimida com filtros de prioridade e especialidade.
+     * Listagem da fila de espera / demanda reprimida com busca de paciente e filtros de prioridade e especialidade.
      */
     public function index(Request $request): View
     {
+        $busca = is_string($request->input('busca')) ? trim($request->input('busca')) : null;
         $especialidadeId = $request->input('especialidade_id');
         $prioridade = $request->input('prioridade');
-        $status = $request->input('status', 'aguardando');
+        $status = $request->has('status') ? (string) $request->input('status') : 'aguardando';
 
         $demandas = DemandaReprimida::query()
             ->with(['paciente.ubs', 'especialidade'])
+            ->buscarPaciente($busca)
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($especialidadeId, fn ($q) => $q->where('especialidade_id', (int) $especialidadeId))
             ->when($prioridade, fn ($q) => $q->where('prioridade', $prioridade))
-            ->orderByRaw("CASE WHEN prioridade = 'urgente' THEN 0 ELSE 1 END")
-            ->orderBy('data_solicitacao', 'asc')
+            ->prioridadeFila()
             ->paginate(15)
             ->withQueryString();
 
@@ -49,6 +50,7 @@ class DemandaReprimidaController extends Controller
             'demandas',
             'especialidades',
             'dentistas',
+            'busca',
             'especialidadeId',
             'prioridade',
             'status'

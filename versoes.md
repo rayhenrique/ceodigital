@@ -6,10 +6,23 @@ Este documento registra todo o histórico de engenharia, melhorias arquiteturais
 
 ## 📌 Sumário de Versões
 
+- [v1.4.0 (03/12/2026) - Busca Unificada de Pacientes na Demanda Reprimida](#v140---03122026)
 - [v1.3.0 (15/09/2026) - Módulo de Feriados, Recálculo da Taxa de Ocupação & Controle de Versões](#v130---15092026)
 - [v1.2.0 (12/09/2026) - Flexibilização SUS, Encaixes Extraordinários & Carga de Dados Real](#v120---12092026)
 - [v1.1.0 (08/09/2026) - Nova Arquitetura de Layout (Sidebar Fixa), Responsividade Total & Gestão de Acessos](#v110---08092026)
 - [v1.0.0 (05/09/2026) - Lançamento da Plataforma CEO Digital (Arquitetura SUS)](#v100---05092026)
+
+---
+
+## [v1.4.0] - 03/12/2026
+### 🎯 Foco: Busca Unificada de Pacientes e Agilidade Regulatória na Demanda Reprimida
+
+#### 🚀 Novas Funcionalidades
+- **Busca Integrada na Fila de Espera (`/demanda-reprimida`):**
+  - Pesquisa no backend abrangendo todos os registros da fila por **nome do paciente**, **CPF**, **CNS** e **telefones** (`telefone_1` e `telefone_2`).
+  - Suporte a termos parciais, acentuação e documentos/telefones informados com ou sem máscara.
+  - Preservação integral dos filtros de status, especialidade e classificação de risco, mantendo a ordenação por prioridade clínica (`urgente` primeiro) e a paginação com query string na URL.
+  - Campo responsivo com ícone de lupa integrado ao card de filtros e limpeza unificada no botão *"Limpar"*.
 
 ---
 

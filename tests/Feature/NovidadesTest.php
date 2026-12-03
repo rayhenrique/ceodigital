@@ -46,12 +46,15 @@ class NovidadesTest extends TestCase
     {
         $this->assertNull($this->user->ultima_versao_lida);
 
+        $versaoAtual = (string) config('changelog.versao_atual');
+        $tituloAtual = (string) config("changelog.releases.{$versaoAtual}.titulo");
+
         $response = $this->actingAs($this->user)->get(route('dashboard'));
 
         $response->assertOk();
-        $response->assertSee('Módulo de Feriados');
+        $response->assertSee($tituloAtual);
         $response->assertSee('Entendi, acessar o sistema!');
-        $response->assertSee('v' . config('changelog.versao_atual'));
+        $response->assertSee('v' . $versaoAtual);
     }
 
     /**

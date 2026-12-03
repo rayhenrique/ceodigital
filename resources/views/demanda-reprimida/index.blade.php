@@ -35,7 +35,23 @@
 
             <!-- Filter Card -->
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                <form method="GET" action="{{ route('demanda-reprimida.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <form method="GET" action="{{ route('demanda-reprimida.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                    <!-- Busca -->
+                    <div class="sm:col-span-2">
+                        <label for="busca" class="block text-xs font-bold text-slate-600 uppercase mb-1">Paciente</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                            </div>
+                            <input type="text"
+                                   name="busca"
+                                   id="busca"
+                                   value="{{ $busca ?? '' }}"
+                                   placeholder="Buscar paciente..."
+                                   class="w-full pl-9 pr-3 py-1.5 border-slate-300 rounded text-xs focus:ring-purple-500 focus:border-purple-500">
+                        </div>
+                    </div>
+
                     <!-- Status -->
                     <div>
                         <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status da Fila</label>

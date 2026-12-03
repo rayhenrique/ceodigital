@@ -13,7 +13,7 @@ return [
     | login dos usuários cuja coluna 'ultima_versao_lida' seja anterior.
     |
     */
-    'versao_atual' => '1.3.0',
+    'versao_atual' => '1.4.0',
 
     /*
     |--------------------------------------------------------------------------
@@ -21,6 +21,25 @@ return [
     |--------------------------------------------------------------------------
     */
     'releases' => [
+        '1.4.0' => [
+            'versao' => 'v1.4.0',
+            'data' => '03/12/2026',
+            'titulo' => 'Busca Unificada de Pacientes na Demanda Reprimida',
+            'subtitulo' => 'Localização rápida na fila de espera combinada aos filtros regulatórios',
+            'is_apresentacao_inicial' => false,
+            'destaque' => 'Agora você pode localizar qualquer paciente na fila da Demanda Reprimida por nome, CPF, Cartão SUS (CNS) ou telefone, com ou sem máscara!',
+            'topicos' => [
+                [
+                    'categoria' => 'Regulação & Fila de Espera',
+                    'cor' => 'purple',
+                    'itens' => [
+                        'Busca Unificada no Backend: Pesquisa abrangendo todas as páginas da fila por nome completo, CPF, CNS e telefones.',
+                        'Flexibilidade de Máscara: Suporte completo a termos parciais e documentos ou telefones digitados com ou sem pontuação.',
+                        'Integração Total com Filtros: Combinação simultânea da busca com status da fila, especialidade, classificação de risco, ordenação por prioridade e paginação.',
+                    ],
+                ],
+            ],
+        ],
         '1.3.0' => [
             'versao' => 'v1.3.0',
             'data' => '15/09/2026',

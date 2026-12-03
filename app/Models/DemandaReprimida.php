@@ -109,6 +109,48 @@ class DemandaReprimida extends Model
     }
 
     /**
+     * Escopo para buscar solicitações por nome, CPF, CNS ou telefone do paciente,
+     * aceitando busca parcial e documentos/telefones com ou sem máscara.
+     */
+    public function scopeBuscarPaciente(Builder $query, ?string $busca): Builder
+    {
+        $termo = trim((string) $busca);
+
+        if ($termo === '') {
+            return $query;
+        }
+
+        $apenasDigitos = preg_replace('/\D/', '', $termo) ?? '';
+        $possuiLetras = (bool) preg_match('/\p{L}/u', $termo);
+        $colunaSemMascara = static fn (string $coluna): string => "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$coluna}, '.', ''), '-', ''), '(', ''), ')', ''), ' ', ''), '/', ''), '+', '')";
+
+        return $query->whereHas('paciente', function (Builder $sub) use ($termo, $apenasDigitos, $possuiLetras, $colunaSemMascara): void {
+            $sub->where(function (Builder $condicao) use ($termo, $apenasDigitos, $possuiLetras, $colunaSemMascara): void {
+                $condicao->where('nome_completo', 'like', "%{$termo}%");
+
+                $termoMaiusculo = mb_strtoupper($termo, 'UTF-8');
+                if ($termoMaiusculo !== $termo) {
+                    $condicao->orWhere('nome_completo', 'like', "%{$termoMaiusculo}%");
+                }
+
+                $termoMinusculo = mb_strtolower($termo, 'UTF-8');
+                if ($termoMinusculo !== $termo) {
+                    $condicao->orWhere('nome_completo', 'like', "%{$termoMinusculo}%");
+                }
+
+                if (! $possuiLetras && $apenasDigitos !== '') {
+                    $likeDigitos = "%{$apenasDigitos}%";
+
+                    $condicao->orWhereRaw("{$colunaSemMascara('cpf')} LIKE ?", [$likeDigitos])
+                        ->orWhereRaw("{$colunaSemMascara('cns')} LIKE ?", [$likeDigitos])
+                        ->orWhereRaw("{$colunaSemMascara('telefone_1')} LIKE ?", [$likeDigitos])
+                        ->orWhereRaw("{$colunaSemMascara('telefone_2')} LIKE ?", [$likeDigitos]);
+                }
+            });
+        });
+    }
+
+    /**
      * Paciente em espera.
      */
     public function paciente(): BelongsTo
