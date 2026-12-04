@@ -36,6 +36,26 @@ class DemandaReprimida extends Model
     protected $table = 'demanda_reprimida';
 
     /**
+     * Ordenação padrão e valores permitidos na listagem da fila.
+     */
+    public const ORDENACAO_PADRAO = 'prioridade';
+
+    /** @var list<string> */
+    public const ORDENACOES_PERMITIDAS = [
+        'prioridade',
+        'mais_antigos',
+        'mais_recentes',
+    ];
+
+    /**
+     * Quantidade padrão e opções permitidas de registros por página.
+     */
+    public const POR_PAGINA_PADRAO = 15;
+
+    /** @var list<int> */
+    public const OPCOES_POR_PAGINA = [10, 25, 50, 100];
+
+    /**
      * Atributos atribuíveis em massa.
      *
      * @var list<string>
@@ -100,12 +120,54 @@ class DemandaReprimida extends Model
     }
 
     /**
+     * Valida e retorna o critério de ordenação permitido.
+     */
+    public static function normalizarOrdenacao(mixed $valor): string
+    {
+        return is_string($valor) && in_array($valor, self::ORDENACOES_PERMITIDAS, true)
+            ? $valor
+            : self::ORDENACAO_PADRAO;
+    }
+
+    /**
+     * Valida e retorna a quantidade de registros por página permitida, preservando o padrão atual (15).
+     */
+    public static function normalizarPorPagina(mixed $valor): int
+    {
+        if (! is_int($valor) && ! is_string($valor)) {
+            return self::POR_PAGINA_PADRAO;
+        }
+
+        $numero = filter_var($valor, FILTER_VALIDATE_INT);
+
+        if ($numero !== false && in_array($numero, self::OPCOES_POR_PAGINA, true)) {
+            return $numero;
+        }
+
+        return self::POR_PAGINA_PADRAO;
+    }
+
+    /**
      * Escopo para ordenar e priorizar atendimentos urgentes.
      */
     public function scopePrioridadeFila(Builder $query): Builder
     {
         return $query->orderByRaw("CASE WHEN prioridade = 'urgente' THEN 0 ELSE 1 END")
-                     ->orderBy('data_solicitacao', 'asc');
+                     ->orderBy('data_solicitacao', 'asc')
+                     ->orderBy('id', 'asc');
+    }
+
+    /**
+     * Escopo para ordenar a fila conforme o critério selecionado pelo operador,
+     * utilizando a data de entrada na fila (data_solicitacao) como referência cronológica.
+     */
+    public function scopeOrdenarFila(Builder $query, ?string $ordenacao = null): Builder
+    {
+        return match (self::normalizarOrdenacao($ordenacao)) {
+            'mais_antigos' => $query->orderBy('data_solicitacao', 'asc')->orderBy('id', 'asc'),
+            'mais_recentes' => $query->orderBy('data_solicitacao', 'desc')->orderBy('id', 'desc'),
+            default => $query->prioridadeFila(),
+        };
     }
 
     /**

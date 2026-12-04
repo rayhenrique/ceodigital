@@ -35,7 +35,7 @@
 
             <!-- Filter Card -->
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                <form method="GET" action="{{ route('demanda-reprimida.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <form method="GET" action="{{ route('demanda-reprimida.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <!-- Busca -->
                     <div class="sm:col-span-2">
                         <label for="busca" class="block text-xs font-bold text-slate-600 uppercase mb-1">Paciente</label>
@@ -86,6 +86,29 @@
                         </select>
                     </div>
 
+                    <!-- Ordenação -->
+                    <div>
+                        <label for="ordenacao" class="block text-xs font-bold text-slate-600 uppercase mb-1">Ordenação</label>
+                        <select name="ordenacao" id="ordenacao" onchange="this.form.submit()" class="w-full py-1.5 border-slate-300 rounded text-xs focus:ring-purple-500">
+                            <option value="prioridade" {{ $ordenacao === 'prioridade' ? 'selected' : '' }}>Por prioridade</option>
+                            <option value="mais_antigos" {{ $ordenacao === 'mais_antigos' ? 'selected' : '' }}>Mais antigos primeiro</option>
+                            <option value="mais_recentes" {{ $ordenacao === 'mais_recentes' ? 'selected' : '' }}>Mais recentes primeiro</option>
+                        </select>
+                    </div>
+
+                    <!-- Registros por Página -->
+                    <div>
+                        <label for="por_pagina" class="block text-xs font-bold text-slate-600 uppercase mb-1">Registros por Página</label>
+                        <select name="por_pagina" id="por_pagina" onchange="this.form.submit()" class="w-full py-1.5 border-slate-300 rounded text-xs focus:ring-purple-500">
+                            <option value="" {{ $porPagina === 15 ? 'selected' : '' }}>15 (Padrão)</option>
+                            @foreach($opcoesPorPagina as $opcao)
+                                <option value="{{ $opcao }}" {{ $porPagina === $opcao ? 'selected' : '' }}>
+                                    {{ $opcao }} por página
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <!-- Ação -->
                     <div class="flex items-end gap-2">
                         <button type="submit" class="flex-1 py-1.5 bg-slate-800 text-white rounded text-xs font-bold hover:bg-slate-900 transition">
@@ -100,6 +123,16 @@
 
             <!-- Table Card -->
             <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2 bg-slate-50/50">
+                    <div>
+                        @if($demandas->total() > 0)
+                            Exibindo <span class="font-bold text-slate-800">{{ $demandas->firstItem() }}</span> a <span class="font-bold text-slate-800">{{ $demandas->lastItem() }}</span> de <span class="font-bold text-slate-800">{{ $demandas->total() }}</span> {{ $demandas->total() === 1 ? 'registro encontrado' : 'registros encontrados' }}
+                        @else
+                            Total de <span class="font-bold text-slate-800">0</span> registros encontrados
+                        @endif
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm text-slate-600 min-w-[750px]">
                         <thead class="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
@@ -118,7 +151,7 @@
                                     <!-- Posição / Prioridade -->
                                     <td class="px-4 py-3.5 whitespace-nowrap">
                                         <div class="flex items-center gap-2">
-                                            <span class="font-mono font-bold text-xs text-slate-400">#{{ $index + 1 }}</span>
+                                            <span class="font-mono font-bold text-xs text-slate-400">#{{ ($demandas->firstItem() ?? 1) + $index }}</span>
                                             @if($demanda->prioridade === 'urgente')
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse">
                                                     URGENTE

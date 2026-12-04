@@ -13,7 +13,7 @@ return [
     | login dos usuários cuja coluna 'ultima_versao_lida' seja anterior.
     |
     */
-    'versao_atual' => '1.4.0',
+    'versao_atual' => '1.4.1',
 
     /*
     |--------------------------------------------------------------------------
@@ -21,6 +21,25 @@ return [
     |--------------------------------------------------------------------------
     */
     'releases' => [
+        '1.4.1' => [
+            'versao' => 'v1.4.1',
+            'data' => '04/12/2026',
+            'titulo' => 'Novas Opções de Ordem e Exibição na Fila de Espera',
+            'subtitulo' => 'Mais praticidade para organizar e acompanhar os pacientes na Demanda Reprimida',
+            'is_apresentacao_inicial' => false,
+            'destaque' => 'Agora você pode escolher a ordem da lista, definir quantos pacientes aparecem por vez e ver o total de resultados encontrados.',
+            'topicos' => [
+                [
+                    'categoria' => 'Fila de Espera',
+                    'cor' => 'purple',
+                    'itens' => [
+                        'Ordene a fila por prioridade de atendimento, pelos pedidos mais antigos ou pelos mais recentes.',
+                        'Escolha ver 10, 25, 50 ou 100 pacientes de uma vez na tela.',
+                        'Veja no topo da tabela quantos registros foram encontrados na sua busca.',
+                    ],
+                ],
+            ],
+        ],
         '1.4.0' => [
             'versao' => 'v1.4.0',
             'data' => '03/12/2026',

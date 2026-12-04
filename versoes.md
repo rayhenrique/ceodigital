@@ -6,11 +6,25 @@ Este documento registra todo o histórico de engenharia, melhorias arquiteturais
 
 ## 📌 Sumário de Versões
 
+- [v1.4.1 (04/12/2026) - Controles de Ordenação, Paginação Configurável e Totalizador na Demanda Reprimida](#v141---04122026)
 - [v1.4.0 (03/12/2026) - Busca Unificada de Pacientes na Demanda Reprimida](#v140---03122026)
 - [v1.3.0 (15/09/2026) - Módulo de Feriados, Recálculo da Taxa de Ocupação & Controle de Versões](#v130---15092026)
 - [v1.2.0 (12/09/2026) - Flexibilização SUS, Encaixes Extraordinários & Carga de Dados Real](#v120---12092026)
 - [v1.1.0 (08/09/2026) - Nova Arquitetura de Layout (Sidebar Fixa), Responsividade Total & Gestão de Acessos](#v110---08092026)
 - [v1.0.0 (05/09/2026) - Lançamento da Plataforma CEO Digital (Arquitetura SUS)](#v100---05092026)
+
+---
+
+## [v1.4.1] - 04/12/2026
+### 🎯 Foco: Ordenação Cronológica, Controle de Registros por Página e Totalizador na Demanda Reprimida
+
+#### 🚀 Novas Funcionalidades
+- **Controle de Ordenação da Fila (`ordenacao`):**
+  - Suporte às ordenações `prioridade` (padrão), `mais_antigos` (`data_solicitacao ASC`) e `mais_recentes` (`data_solicitacao DESC`) com validação estrita no backend.
+- **Paginação Configurável (`por_pagina`):**
+  - Seletor com opções `10`, `25`, `50` e `100` registros por página, preservando `15` como valor padrão e validando entradas inválidas no backend.
+- **Totalizador de Registros Encontrados:**
+  - Exibição da faixa exibida e da quantidade total de solicitações retornadas pelos filtros e busca ativos.
 
 ---
 

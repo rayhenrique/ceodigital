@@ -415,4 +415,176 @@ class DemandaReprimidaTest extends TestCase
             ->assertOk()
             ->assertSee('PACIENTE ANTERIOR 16');
     }
+
+    /**
+     * Testa os modos de ordenação (prioridade, mais antigos e mais recentes) baseados na data de entrada na fila.
+     */
+    public function test_ordenacao_por_prioridade_mais_antigos_e_mais_recentes(): void
+    {
+        $antigoNormal = Paciente::create([
+            'ubs_id' => $this->ubs->id,
+            'nome_completo' => 'PACIENTE ANTIGO NORMAL',
+            'data_nascimento' => '1980-01-10',
+            'sexo' => 'M',
+            'telefone_1' => '82991000001',
+        ]);
+
+        $intermediarioUrgente = Paciente::create([
+            'ubs_id' => $this->ubs->id,
+            'nome_completo' => 'PACIENTE INTERMEDIARIO URGENTE',
+            'data_nascimento' => '1985-04-15',
+            'sexo' => 'F',
+            'telefone_1' => '82991000002',
+        ]);
+
+        $recenteNormal = Paciente::create([
+            'ubs_id' => $this->ubs->id,
+            'nome_completo' => 'PACIENTE RECENTE NORMAL',
+            'data_nascimento' => '1992-08-20',
+            'sexo' => 'M',
+            'telefone_1' => '82991000003',
+        ]);
+
+        DemandaReprimida::create([
+            'paciente_id' => $antigoNormal->id,
+            'especialidade_id' => $this->especialidade->id,
+            'prioridade' => 'normal',
+            'status' => 'aguardando',
+            'data_solicitacao' => now()->subDays(10)->toDateString(),
+        ]);
+
+        DemandaReprimida::create([
+            'paciente_id' => $intermediarioUrgente->id,
+            'especialidade_id' => $this->especialidade->id,
+            'prioridade' => 'urgente',
+            'status' => 'aguardando',
+            'data_solicitacao' => now()->subDays(5)->toDateString(),
+        ]);
+
+        DemandaReprimida::create([
+            'paciente_id' => $recenteNormal->id,
+            'especialidade_id' => $this->especialidade->id,
+            'prioridade' => 'normal',
+            'status' => 'aguardando',
+            'data_solicitacao' => now()->subDay()->toDateString(),
+        ]);
+
+        // Padrão (por prioridade): urgente primeiro, depois mais antigo
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'PACIENTE INTERMEDIARIO URGENTE',
+                'PACIENTE ANTIGO NORMAL',
+                'PACIENTE RECENTE NORMAL',
+            ])
+            ->assertSee('registros encontrados');
+
+        // Mais antigos primeiro (estritamente cronológico pela data de entrada na fila)
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', ['ordenacao' => 'mais_antigos']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'PACIENTE ANTIGO NORMAL',
+                'PACIENTE INTERMEDIARIO URGENTE',
+                'PACIENTE RECENTE NORMAL',
+            ]);
+
+        // Mais recentes primeiro (estritamente cronológico decrescente)
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', ['ordenacao' => 'mais_recentes']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'PACIENTE RECENTE NORMAL',
+                'PACIENTE INTERMEDIARIO URGENTE',
+                'PACIENTE ANTIGO NORMAL',
+            ]);
+
+        // Ordenação inválida no backend deve cair no padrão por prioridade
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', ['ordenacao' => 'invalida']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'PACIENTE INTERMEDIARIO URGENTE',
+                'PACIENTE ANTIGO NORMAL',
+                'PACIENTE RECENTE NORMAL',
+            ]);
+    }
+
+    /**
+     * Testa controle de registros por página (10, 25, 50, 100), validação backend, padrão 15, totalizador e persistência na URL.
+     */
+    public function test_registros_por_pagina_validacao_backend_totalizador_e_preservacao_na_url(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $p = Paciente::create([
+                'ubs_id' => $this->ubs->id,
+                'nome_completo' => sprintf('FILA PAGINADA %03d', $i),
+                'data_nascimento' => '1990-01-01',
+                'sexo' => 'F',
+                'telefone_1' => sprintf('8297000%04d', $i),
+            ]);
+
+            DemandaReprimida::create([
+                'paciente_id' => $p->id,
+                'especialidade_id' => $this->especialidade->id,
+                'prioridade' => 'normal',
+                'status' => 'aguardando',
+                'data_solicitacao' => now()->subDays(40 - $i)->toDateString(),
+            ]);
+        }
+
+        // Padrão atual preservado: 15 por página, total de 30 exibido
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index'))
+            ->assertOk()
+            ->assertSee('FILA PAGINADA 015')
+            ->assertDontSee('FILA PAGINADA 016')
+            ->assertSee('>30</span> registros encontrados', false);
+
+        // Opção 10 por página + preservação de parâmetros nos links de paginação
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', [
+                'busca' => 'FILA PAGINADA',
+                'ordenacao' => 'mais_antigos',
+                'por_pagina' => 10,
+            ]))
+            ->assertOk()
+            ->assertSee('FILA PAGINADA 010')
+            ->assertDontSee('FILA PAGINADA 011')
+            ->assertSee('ordenacao=mais_antigos', false)
+            ->assertSee('por_pagina=10', false)
+            ->assertSee('href="' . route('demanda-reprimida.index') . '"', false);
+
+        // Opção 25 por página
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', ['por_pagina' => 25]))
+            ->assertOk()
+            ->assertSee('FILA PAGINADA 025')
+            ->assertDontSee('FILA PAGINADA 026');
+
+        // Opções 50 e 100 exibem todos os 30 registros numa única página
+        foreach ([50, 100] as $limite) {
+            $this->actingAs($this->user)
+                ->get(route('demanda-reprimida.index', ['por_pagina' => $limite]))
+                ->assertOk()
+                ->assertSee('FILA PAGINADA 001')
+                ->assertSee('FILA PAGINADA 030');
+        }
+
+        // Valores inválidos no backend (ex: 5, 999, texto, array) restauram o padrão de 15 registros
+        foreach ([5, 999, 'abc', ['10']] as $valorInvalido) {
+            $this->actingAs($this->user)
+                ->get(route('demanda-reprimida.index', ['por_pagina' => $valorInvalido]))
+                ->assertOk()
+                ->assertSee('FILA PAGINADA 015')
+                ->assertDontSee('FILA PAGINADA 016');
+        }
+
+        // Totalizador com 0 resultados encontrados
+        $this->actingAs($this->user)
+            ->get(route('demanda-reprimida.index', ['busca' => 'INEXISTENTE_XYZ']))
+            ->assertOk()
+            ->assertSee('>0</span> registros encontrados', false);
+    }
 }

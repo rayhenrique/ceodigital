@@ -24,7 +24,7 @@ class DemandaReprimidaController extends Controller
     ) {}
 
     /**
-     * Listagem da fila de espera / demanda reprimida com busca de paciente e filtros de prioridade e especialidade.
+     * Listagem da fila de espera / demanda reprimida com busca, filtros, ordenação e paginação configurável.
      */
     public function index(Request $request): View
     {
@@ -32,6 +32,9 @@ class DemandaReprimidaController extends Controller
         $especialidadeId = $request->input('especialidade_id');
         $prioridade = $request->input('prioridade');
         $status = $request->has('status') ? (string) $request->input('status') : 'aguardando';
+        $ordenacao = DemandaReprimida::normalizarOrdenacao($request->input('ordenacao'));
+        $porPagina = DemandaReprimida::normalizarPorPagina($request->input('por_pagina'));
+        $opcoesPorPagina = DemandaReprimida::OPCOES_POR_PAGINA;
 
         $demandas = DemandaReprimida::query()
             ->with(['paciente.ubs', 'especialidade'])
@@ -39,8 +42,8 @@ class DemandaReprimidaController extends Controller
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($especialidadeId, fn ($q) => $q->where('especialidade_id', (int) $especialidadeId))
             ->when($prioridade, fn ($q) => $q->where('prioridade', $prioridade))
-            ->prioridadeFila()
-            ->paginate(15)
+            ->ordenarFila($ordenacao)
+            ->paginate($porPagina)
             ->withQueryString();
 
         $especialidades = Especialidade::ativas()->orderBy('nome')->get();
@@ -53,7 +56,10 @@ class DemandaReprimidaController extends Controller
             'busca',
             'especialidadeId',
             'prioridade',
-            'status'
+            'status',
+            'ordenacao',
+            'porPagina',
+            'opcoesPorPagina'
         ));
     }
 
