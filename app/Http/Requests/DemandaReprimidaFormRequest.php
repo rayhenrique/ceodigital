@@ -11,7 +11,8 @@ class DemandaReprimidaFormRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return ($this->user()?->status_ativo ?? false)
+            && ($this->user()?->isAdmin() || $this->user()?->isOperador());
     }
 
     /**

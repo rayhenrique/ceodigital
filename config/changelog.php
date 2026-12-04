@@ -13,7 +13,7 @@ return [
     | login dos usuários cuja coluna 'ultima_versao_lida' seja anterior.
     |
     */
-    'versao_atual' => '1.4.1',
+    'versao_atual' => '1.5.0',
 
     /*
     |--------------------------------------------------------------------------
@@ -21,6 +21,43 @@ return [
     |--------------------------------------------------------------------------
     */
     'releases' => [
+        '1.5.0' => [
+            'versao' => 'v1.5.0',
+            'data' => '04/12/2026',
+            'titulo' => 'Mais Segurança e Privacidade no Dia a Dia',
+            'subtitulo' => 'Agenda mais confiável, acessos mais protegidos e dados dos pacientes mais preservados',
+            'is_apresentacao_inicial' => false,
+            'destaque' => 'Esta versão reforça a segurança do sistema e evita erros na agenda, sem mudar a forma como você trabalha.',
+            'topicos' => [
+                [
+                    'categoria' => 'Agenda',
+                    'cor' => 'blue',
+                    'itens' => [
+                        'O sistema impede agendamentos em feriados, recessos e dias sem atendimento do dentista.',
+                        'As vagas do dia são respeitadas, mantendo os encaixes autorizados.',
+                        'Consultas já concluídas, canceladas ou com falta não podem ser alteradas por engano.',
+                        'Correções de situação ficam com o administrador e exigem uma justificativa.',
+                    ],
+                ],
+                [
+                    'categoria' => 'Acesso e Segurança',
+                    'cor' => 'green',
+                    'itens' => [
+                        'Usuários desativados perdem o acesso na hora.',
+                        'A recuperação de senha ficou mais segura.',
+                        'Exclusão de pacientes, cadastro de UBSs e configurações ficam restritos ao administrador.',
+                    ],
+                ],
+                [
+                    'categoria' => 'Privacidade',
+                    'cor' => 'purple',
+                    'itens' => [
+                        'O histórico de alterações mostra CPF, cartão SUS, telefone e outros dados pessoais de forma parcial.',
+                        'O histórico não é mais apagado automaticamente.',
+                    ],
+                ],
+            ],
+        ],
         '1.4.1' => [
             'versao' => 'v1.4.1',
             'data' => '04/12/2026',

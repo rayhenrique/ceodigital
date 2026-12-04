@@ -20,6 +20,8 @@ class PacienteController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
+        $this->authorize('viewAny', Paciente::class);
+
         $busca = $request->input('busca');
         $ubsId = $request->input('ubs_id');
         $buscaLimpa = $busca ? preg_replace('/\D/', '', (string) $busca) : '';
@@ -65,6 +67,8 @@ class PacienteController extends Controller
      */
     public function create(): View
     {
+        $this->authorize('create', Paciente::class);
+
         $ubsList = Ubs::orderBy('nome')->get();
 
         return view('pacientes.create', compact('ubsList'));
@@ -75,6 +79,8 @@ class PacienteController extends Controller
      */
     public function store(PacienteFormRequest $request): RedirectResponse
     {
+        $this->authorize('create', Paciente::class);
+
         $paciente = Paciente::create($request->validated());
 
         return redirect()
@@ -87,6 +93,8 @@ class PacienteController extends Controller
      */
     public function show(Paciente $paciente): View
     {
+        $this->authorize('view', $paciente);
+
         $paciente->load([
             'ubs',
             'agendamentos' => function ($q) {
@@ -105,6 +113,8 @@ class PacienteController extends Controller
      */
     public function edit(Paciente $paciente): View
     {
+        $this->authorize('update', $paciente);
+
         $ubsList = Ubs::orderBy('nome')->get();
 
         return view('pacientes.edit', compact('paciente', 'ubsList'));
@@ -115,6 +125,8 @@ class PacienteController extends Controller
      */
     public function update(PacienteFormRequest $request, Paciente $paciente): RedirectResponse
     {
+        $this->authorize('update', $paciente);
+
         $paciente->update($request->validated());
 
         return redirect()
@@ -127,6 +139,8 @@ class PacienteController extends Controller
      */
     public function destroy(Paciente $paciente): RedirectResponse
     {
+        $this->authorize('delete', $paciente);
+
         if ($paciente->agendamentos()->exists()) {
             return redirect()
                 ->route('pacientes.index')

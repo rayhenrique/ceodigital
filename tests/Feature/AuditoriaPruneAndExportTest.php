@@ -185,9 +185,88 @@ class AuditoriaPruneAndExportTest extends TestCase
             'created_at' => now()->subDays(10),
         ]);
 
+        // Padrão: expurgo automático desativado, nenhum registro histórico é elegível
+        $this->assertSame([], (new Auditoria())->prunable()->pluck('id')->toArray());
+
+        config(['audit.auto_prune_enabled' => true]);
         $prunableIds = (new Auditoria())->prunable()->pluck('id')->toArray();
 
         $this->assertContains($antigo->id, $prunableIds);
         $this->assertNotContains($recente->id, $prunableIds);
+    }
+
+    /**
+     * Garante que dados pessoais são mascarados nos novos registros de auditoria.
+     */
+    public function test_sanitizacao_mascara_dados_pessoais(): void
+    {
+        $dados = \App\Services\AuditoriaService::sanitizarDados([
+            'cpf' => '12345678901',
+            'cns' => '123456789012345',
+            'telefone' => '11987654321',
+            'password' => 'segredo-super',
+            'remember_token' => 'tokenxyz',
+            'nome' => 'Fulano',
+        ]);
+
+        $json = json_encode($dados);
+        $this->assertStringNotContainsString('12345678901', $json);
+        $this->assertStringNotContainsString('123456789012345', $json);
+        $this->assertStringNotContainsString('987654321', $json);
+        $this->assertStringNotContainsString('segredo-super', $json);
+        $this->assertStringNotContainsString('tokenxyz', $json);
+        $this->assertSame('Fulano', $dados['nome']);
+    }
+
+    /**
+     * Registros existentes da auditoria são imutáveis.
+     */
+    public function test_registro_auditoria_e_imutavel(): void
+    {
+        $registro = Auditoria::create([
+            'acao' => 'CRIAR',
+            'tabela_afetada' => 'ubs',
+            'registro_id' => 1,
+            'created_at' => now(),
+        ]);
+
+        $registro->acao = 'EXCLUIR';
+        $registro->save();
+
+        $this->assertDatabaseHas('auditorias', ['id' => $registro->id, 'acao' => 'CRIAR']);
+    }
+
+    /**
+     * Exportação mascara registros históricos sem alterá-los e fica registrada.
+     */
+    public function test_exportacao_mascara_historico_e_registra_evento(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $legado = Auditoria::create([
+            'acao' => 'CRIAR',
+            'tabela_afetada' => 'pacientes',
+            'registro_id' => 1,
+            'dados_novos' => ['cpf' => '12345678901', 'nome' => '=CMD()'],
+            'created_at' => now(),
+        ]);
+
+        $resposta = $this->actingAs($admin)->get(route('auditorias.exportar'));
+        $resposta->assertOk();
+        $csv = $resposta->streamedContent();
+
+        $this->assertStringNotContainsString('12345678901', $csv);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'auditorias.exportacao_csv']);
+        $this->assertSame('12345678901', $legado->fresh()->dados_novos['cpf']);
+    }
+
+    /**
+     * Operador não pode exportar nem expurgar.
+     */
+    public function test_operador_nao_exporta_nem_expurga(): void
+    {
+        $operador = User::factory()->create(['role' => 'operador']);
+
+        $this->actingAs($operador)->get(route('auditorias.exportar'))->assertForbidden();
+        $this->actingAs($operador)->post(route('auditorias.expurgar'), ['dias' => 90])->assertForbidden();
     }
 }

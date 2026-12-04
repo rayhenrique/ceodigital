@@ -5,18 +5,55 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Agendamento;
+use App\Models\Auditoria;
 use App\Models\DemandaReprimida;
 use App\Models\Dentista;
 use App\Models\DentistaGrade;
 use App\Models\Feriado;
+use App\Models\Paciente;
+use App\Models\User;
 use DomainException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class AgendamentoService
 {
     /**
-     * Realiza um agendamento normal respeitando a capacidade da grade do dentista.
+     * Turnos operacionais válidos no CEO.
+     *
+     * @var list<string>
+     */
+    protected const TURNOS_PERMITIDOS = ['manha', 'tarde', 'noite'];
+
+    /**
+     * Rótulos dos dias de funcionamento (Segunda a Sábado).
+     *
+     * @var array<int, string>
+     */
+    protected const DIAS_SEMANA = [
+        1 => 'Segunda-feira',
+        2 => 'Terça-feira',
+        3 => 'Quarta-feira',
+        4 => 'Quinta-feira',
+        5 => 'Sexta-feira',
+        6 => 'Sábado',
+    ];
+
+    /**
+     * Rótulos legíveis dos turnos operacionais.
+     *
+     * @var array<string, string>
+     */
+    protected const NOMES_TURNOS = [
+        'manha' => 'Manhã',
+        'tarde' => 'Tarde',
+        'noite' => 'Noite',
+    ];
+
+    /**
+     * Realiza um agendamento regular respeitando escala válida e capacidade da grade do dentista.
      *
      * @param array<string, mixed> $dados
      * @throws DomainException
@@ -24,85 +61,80 @@ class AgendamentoService
     public function agendar(array $dados, int $userId): Agendamento
     {
         return DB::transaction(function () use ($dados, $userId): Agendamento {
-            $data = Carbon::parse($dados['data_agendamento']);
-            $diaSemana = $data->dayOfWeekIso;
-
-            // Validação de feriado / recesso
-            $feriado = Feriado::whereDate('data', $data->toDateString())
-                ->where('bloqueia_agendamento', true)
-                ->first();
-
-            if ($feriado) {
-                throw new DomainException(
-                    "Não é permitido realizar agendamentos em dias de feriado ou recesso ({$feriado->descricao})."
-                );
+            $pacienteId = isset($dados['paciente_id']) ? (int) $dados['paciente_id'] : 0;
+            if ($pacienteId <= 0 || ! Paciente::whereKey($pacienteId)->exists()) {
+                throw new DomainException('O paciente informado não foi encontrado.');
             }
 
-            // Busca a capacidade padrão da grade do dentista
-            $grade = DentistaGrade::where('dentista_id', $dados['dentista_id'])
-                ->where('dia_semana', $diaSemana)
-                ->where('turno', $dados['turno'])
-                ->first();
-
-            $capacidadeMaxima = $grade ? $grade->vagas_padrao : 8;
-
-            // Contabiliza agendamentos normais ativos no turno
-            $agendadosNoTurno = Agendamento::where('dentista_id', $dados['dentista_id'])
-                ->whereDate('data_agendamento', $dados['data_agendamento'])
-                ->where('turno', $dados['turno'])
-                ->where('tipo', 'normal')
-                ->whereNotIn('status', ['cancelado'])
-                ->lockForUpdate()
-                ->count();
-
-            if ($agendadosNoTurno >= $capacidadeMaxima) {
-                throw new DomainException(
-                    "A capacidade padrão deste turno ({$capacidadeMaxima} vagas) já foi atingida. Para incluir este paciente, utilize a opção de Encaixe."
-                );
+            $tipo = (string) ($dados['tipo'] ?? 'normal');
+            if (! in_array($tipo, ['normal', 'espontanea'], true)) {
+                throw new DomainException('Tipo de agendamento inválido para vaga regular.');
             }
+
+            $especialidadeInformada = isset($dados['especialidade_id']) && $dados['especialidade_id'] !== ''
+                ? (int) $dados['especialidade_id']
+                : null;
+
+            $contexto = $this->validarContextoAtendimento(
+                dataAgendamento: $dados['data_agendamento'] ?? null,
+                turno: $dados['turno'] ?? null,
+                dentistaId: $dados['dentista_id'] ?? null,
+                especialidadeIdEsperada: $especialidadeInformada
+            );
+
+            $this->validarDisponibilidadeVagaNormal(
+                dentistaId: $contexto['dentista']->id,
+                dataIso: $contexto['data'],
+                turno: $contexto['turno'],
+                capacidadeMaxima: (int) $contexto['grade']->vagas_padrao
+            );
 
             return Agendamento::create([
-                'paciente_id' => $dados['paciente_id'],
-                'dentista_id' => $dados['dentista_id'],
-                'especialidade_id' => $dados['especialidade_id'],
+                'paciente_id' => $pacienteId,
+                'dentista_id' => $contexto['dentista']->id,
+                'especialidade_id' => $contexto['especialidade_id'],
                 'user_id' => $userId,
-                'data_agendamento' => $dados['data_agendamento'],
-                'turno' => $dados['turno'],
-                'tipo' => 'normal',
+                'data_agendamento' => $contexto['data'],
+                'turno' => $contexto['turno'],
+                'tipo' => $tipo,
                 'status' => 'agendado',
-                'observacao' => $dados['observacao'] ?? null,
+                'observacao' => $dados['observacao'] ?? ($dados['observacoes'] ?? null),
             ]);
         });
     }
 
     /**
-     * Realiza a inclusão extraordinária de um agendamento por encaixe (sem limite de vagas por turno).
+     * Realiza a inclusão extraordinária de um agendamento por encaixe em escala válida (sem limite de encaixes no turno).
      *
      * @param array<string, mixed> $dados
+     * @throws DomainException
      */
     public function realizarEncaixe(array $dados, int $userId): Agendamento
     {
         return DB::transaction(function () use ($dados, $userId): Agendamento {
-            // Validação de feriado / recesso
-            $feriado = Feriado::whereDate('data', $dados['data_agendamento'])
-                ->where('bloqueia_agendamento', true)
-                ->first();
-
-            if ($feriado) {
-                throw new DomainException(
-                    "Não é permitido realizar encaixes em dias de feriado ou recesso ({$feriado->descricao})."
-                );
+            $pacienteId = isset($dados['paciente_id']) ? (int) $dados['paciente_id'] : 0;
+            if ($pacienteId <= 0 || ! Paciente::whereKey($pacienteId)->exists()) {
+                throw new DomainException('O paciente informado não foi encontrado.');
             }
 
-            $especialidadeId = $dados['especialidade_id'] ?? Dentista::where('id', $dados['dentista_id'])->value('especialidade_id');
+            $especialidadeInformada = isset($dados['especialidade_id']) && $dados['especialidade_id'] !== ''
+                ? (int) $dados['especialidade_id']
+                : null;
+
+            $contexto = $this->validarContextoAtendimento(
+                dataAgendamento: $dados['data_agendamento'] ?? null,
+                turno: $dados['turno'] ?? null,
+                dentistaId: $dados['dentista_id'] ?? null,
+                especialidadeIdEsperada: $especialidadeInformada
+            );
 
             return Agendamento::create([
-                'paciente_id' => $dados['paciente_id'],
-                'dentista_id' => $dados['dentista_id'],
-                'especialidade_id' => $especialidadeId,
+                'paciente_id' => $pacienteId,
+                'dentista_id' => $contexto['dentista']->id,
+                'especialidade_id' => $contexto['especialidade_id'],
                 'user_id' => $userId,
-                'data_agendamento' => $dados['data_agendamento'],
-                'turno' => $dados['turno'],
+                'data_agendamento' => $contexto['data'],
+                'turno' => $contexto['turno'],
                 'tipo' => 'encaixe',
                 'status' => 'agendado',
                 'observacao' => $dados['observacao'] ?? ($dados['observacoes'] ?? 'Encaixe extraordinário de turno.'),
@@ -111,7 +143,7 @@ class AgendamentoService
     }
 
     /**
-     * Promove um registro da demanda reprimida (fila de espera) convertendo-o diretamente em agendamento.
+     * Promove um registro da demanda reprimida (fila de espera) convertendo-o atomicamente em agendamento.
      *
      * @param array<string, mixed> $dadosAgendamento
      * @throws DomainException
@@ -133,47 +165,47 @@ class AgendamentoService
                 );
             }
 
-            $tipo = $dadosAgendamento['tipo'] ?? 'normal';
+            $tipo = (string) ($dadosAgendamento['tipo'] ?? 'normal');
+            if (! in_array($tipo, ['normal', 'encaixe'], true)) {
+                throw new DomainException('Tipo de vaga inválido para promoção da fila de espera.');
+            }
+
+            if (
+                isset($dadosAgendamento['especialidade_id'])
+                && $dadosAgendamento['especialidade_id'] !== ''
+                && (int) $dadosAgendamento['especialidade_id'] !== (int) $demanda->especialidade_id
+            ) {
+                throw new DomainException('A especialidade informada diverge da especialidade solicitada na fila de espera.');
+            }
+
+            $contexto = $this->validarContextoAtendimento(
+                dataAgendamento: $dadosAgendamento['data_agendamento'] ?? null,
+                turno: $dadosAgendamento['turno'] ?? null,
+                dentistaId: $dadosAgendamento['dentista_id'] ?? null,
+                especialidadeIdEsperada: (int) $demanda->especialidade_id
+            );
 
             if ($tipo !== 'encaixe') {
-                $data = Carbon::parse($dadosAgendamento['data_agendamento']);
-                $diaSemana = $data->dayOfWeekIso;
-
-                $grade = DentistaGrade::where('dentista_id', $dadosAgendamento['dentista_id'])
-                    ->where('dia_semana', $diaSemana)
-                    ->where('turno', $dadosAgendamento['turno'])
-                    ->first();
-
-                $capacidadeMaxima = $grade ? $grade->vagas_padrao : 8;
-
-                $agendadosNoTurno = Agendamento::where('dentista_id', $dadosAgendamento['dentista_id'])
-                    ->whereDate('data_agendamento', $dadosAgendamento['data_agendamento'])
-                    ->where('turno', $dadosAgendamento['turno'])
-                    ->where('tipo', 'normal')
-                    ->whereNotIn('status', ['cancelado'])
-                    ->lockForUpdate()
-                    ->count();
-
-                if ($agendadosNoTurno >= $capacidadeMaxima) {
-                    throw new DomainException(
-                        "A capacidade padrão deste turno ({$capacidadeMaxima} vagas) já foi atingida. Para incluir este paciente, utilize a opção de Encaixe."
-                    );
-                }
+                $this->validarDisponibilidadeVagaNormal(
+                    dentistaId: $contexto['dentista']->id,
+                    dataIso: $contexto['data'],
+                    turno: $contexto['turno'],
+                    capacidadeMaxima: (int) $contexto['grade']->vagas_padrao
+                );
             }
 
             $agendamento = Agendamento::create([
                 'paciente_id' => $demanda->paciente_id,
-                'dentista_id' => $dadosAgendamento['dentista_id'],
-                'especialidade_id' => $demanda->especialidade_id,
+                'dentista_id' => $contexto['dentista']->id,
+                'especialidade_id' => (int) $demanda->especialidade_id,
                 'user_id' => $userId,
-                'data_agendamento' => $dadosAgendamento['data_agendamento'],
-                'turno' => $dadosAgendamento['turno'],
+                'data_agendamento' => $contexto['data'],
+                'turno' => $contexto['turno'],
                 'tipo' => $tipo,
                 'status' => 'agendado',
                 'observacao' => $dadosAgendamento['observacao'] ?? "Promovido da demanda reprimida em {$demanda->data_solicitacao->format('d/m/Y')}.",
             ]);
 
-            // Atualiza status na fila de espera
             $demanda->update(['status' => 'agendado']);
 
             return $agendamento;
@@ -181,19 +213,174 @@ class AgendamentoService
     }
 
     /**
-     * Atualiza o status de atendimento e fluxo de chegada do paciente no turno.
+     * Centraliza as validações estruturais compartilhadas entre agendamento normal, encaixe e promoção da demanda reprimida:
+     * data e dias de funcionamento, turno, feriados/recessos, dentista ativo, compatibilidade de especialidade e escala válida.
+     *
+     * @return array{data: string, turno: string, dentista: Dentista, especialidade_id: int, grade: DentistaGrade}
+     * @throws DomainException
+     */
+    protected function validarContextoAtendimento(
+        mixed $dataAgendamento,
+        mixed $turno,
+        mixed $dentistaId,
+        ?int $especialidadeIdEsperada = null
+    ): array {
+        if (! is_string($dataAgendamento) || trim($dataAgendamento) === '') {
+            throw new DomainException('A data do agendamento é obrigatória.');
+        }
+
+        try {
+            $dataCarbon = Carbon::parse($dataAgendamento)->startOfDay();
+        } catch (Throwable) {
+            throw new DomainException('A data informada para o agendamento é inválida.');
+        }
+
+        $diaSemana = $dataCarbon->dayOfWeekIso;
+        if ($diaSemana === 7) {
+            throw new DomainException('O CEO não realiza agendamentos aos domingos.');
+        }
+
+        $turnoStr = is_string($turno) ? trim($turno) : '';
+        if (! in_array($turnoStr, self::TURNOS_PERMITIDOS, true)) {
+            throw new DomainException('O turno selecionado é inválido (permitido: manha, tarde ou noite).');
+        }
+
+        $dataIso = $dataCarbon->toDateString();
+
+        $feriado = Feriado::whereDate('data', $dataIso)
+            ->where('bloqueia_agendamento', true)
+            ->first();
+
+        if ($feriado !== null) {
+            throw new DomainException(
+                "Não é permitido realizar agendamentos ou encaixes em dias de feriado ou recesso ({$feriado->descricao})."
+            );
+        }
+
+        $dentistaIdInt = filter_var($dentistaId, FILTER_VALIDATE_INT);
+        /** @var Dentista|null $dentista */
+        $dentista = $dentistaIdInt !== false
+            ? Dentista::with('especialidade')->find($dentistaIdInt)
+            : null;
+
+        if ($dentista === null) {
+            throw new DomainException('O dentista selecionado não foi encontrado.');
+        }
+
+        if (! $dentista->status_ativo) {
+            throw new DomainException(
+                "Dr(a). {$dentista->nome_completo} está inativo(a) e não pode receber agendamentos."
+            );
+        }
+
+        $especialidadeDentistaId = (int) $dentista->especialidade_id;
+        if ($especialidadeIdEsperada !== null && $especialidadeDentistaId !== $especialidadeIdEsperada) {
+            throw new DomainException(
+                "O dentista selecionado (Dr(a). {$dentista->nome_completo}) não pertence à especialidade demandada."
+            );
+        }
+
+        /** @var DentistaGrade|null $grade */
+        $grade = DentistaGrade::where('dentista_id', $dentista->id)
+            ->where('dia_semana', $diaSemana)
+            ->where('turno', $turnoStr)
+            ->lockForUpdate()
+            ->first();
+
+        if ($grade === null || (int) $grade->vagas_padrao <= 0) {
+            $nomeDia = self::DIAS_SEMANA[$diaSemana] ?? "dia {$diaSemana}";
+            $nomeTurno = self::NOMES_TURNOS[$turnoStr] ?? $turnoStr;
+
+            throw new DomainException(
+                "Dr(a). {$dentista->nome_completo} não possui escala cadastrada para {$nomeDia} no turno da {$nomeTurno}. Escolha uma data em que o profissional atenda ou cadastre a grade correspondente."
+            );
+        }
+
+        return [
+            'data' => $dataIso,
+            'turno' => $turnoStr,
+            'dentista' => $dentista,
+            'especialidade_id' => $especialidadeIdEsperada ?? $especialidadeDentistaId,
+            'grade' => $grade,
+        ];
+    }
+
+    /**
+     * Valida se ainda há vagas normais disponíveis na escala do dentista, desconsiderando encaixes autorizados e cancelados.
+     *
+     * @throws DomainException
+     */
+    protected function validarDisponibilidadeVagaNormal(
+        int $dentistaId,
+        string $dataIso,
+        string $turno,
+        int $capacidadeMaxima
+    ): void {
+        $agendadosNoTurno = Agendamento::where('dentista_id', $dentistaId)
+            ->whereDate('data_agendamento', $dataIso)
+            ->where('turno', $turno)
+            ->whereIn('tipo', ['normal', 'espontanea'])
+            ->whereNotIn('status', ['cancelado'])
+            ->lockForUpdate()
+            ->count();
+
+        if ($agendadosNoTurno >= $capacidadeMaxima) {
+            throw new DomainException(
+                "A capacidade padrão deste turno ({$capacidadeMaxima} vagas) já foi atingida. Para incluir este paciente, utilize a opção de Encaixe."
+            );
+        }
+    }
+
+    /**
+     * Registra exclusivamente a chegada inicial do paciente na recepção (permitido apenas a partir de 'agendado'),
+     * sem jamais sobrescrever horário de chegada preexistente.
+     *
+     * @throws DomainException
+     */
+    public function registrarChegada(
+        int $agendamentoId,
+        ?string $horarioChegada = null,
+        ?User $ator = null
+    ): Agendamento {
+        return DB::transaction(function () use ($agendamentoId, $horarioChegada, $ator): Agendamento {
+            /** @var Agendamento $agendamento */
+            $agendamento = Agendamento::where('id', $agendamentoId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($agendamento->status !== 'agendado') {
+                throw new DomainException(
+                    "A chegada na recepção só pode ser registrada para consultas com status 'Agendado' (status atual: '"
+                    . Agendamento::rotuloStatus((string) $agendamento->status)
+                    . "')."
+                );
+            }
+
+            return $this->atualizarStatusChegada(
+                agendamentoId: $agendamentoId,
+                status: 'presente',
+                horarioChegada: $horarioChegada,
+                ator: $ator
+            );
+        });
+    }
+
+    /**
+     * Atualiza o status de atendimento e fluxo de chegada do paciente no turno,
+     * validando transições permitidas, preservando horário de chegada e exigindo
+     * autorização administrativa e justificativa auditável para correções excepcionais.
      *
      * @throws DomainException
      */
     public function atualizarStatusChegada(
         int $agendamentoId,
         string $status,
-        ?string $horarioChegada = null
+        ?string $horarioChegada = null,
+        ?User $ator = null,
+        ?string $justificativa = null
     ): Agendamento {
-        return DB::transaction(function () use ($agendamentoId, $status, $horarioChegada): Agendamento {
-            $statusValidos = ['agendado', 'presente', 'em_atendimento', 'concluido', 'falta', 'cancelado'];
-
-            if (! in_array($status, $statusValidos, true)) {
+        return DB::transaction(function () use ($agendamentoId, $status, $horarioChegada, $ator, $justificativa): Agendamento {
+            if (! in_array($status, Agendamento::STATUS_VALIDOS, true)) {
                 throw new DomainException("Status '{$status}' é inválido para o agendamento.");
             }
 
@@ -202,13 +389,106 @@ class AgendamentoService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $statusAtual = (string) $agendamento->status;
+
+            if ($status === $statusAtual) {
+                throw new DomainException(
+                    "O agendamento já se encontra com o status '" . Agendamento::rotuloStatus($statusAtual) . "'."
+                );
+            }
+
+            $operador = $ator ?? Auth::user();
+            if ($operador !== null && ! $operador->status_ativo) {
+                throw new DomainException('Usuário inativo não está autorizado a alterar status de agendamentos.');
+            }
+
+            $isOperacional = Agendamento::isTransicaoOperacionalPermitida($statusAtual, $status);
+            $isCorrecaoAdmin = ! $isOperacional && Agendamento::isTransicaoCorrecaoAdmin($statusAtual, $status);
+
+            if (! $isOperacional && ! $isCorrecaoAdmin) {
+                throw new DomainException(
+                    "Transição de status não permitida: não é possível alterar de '"
+                    . Agendamento::rotuloStatus($statusAtual)
+                    . "' para '"
+                    . Agendamento::rotuloStatus($status)
+                    . "'."
+                );
+            }
+
+            $justificativaLimpa = trim((string) $justificativa);
+
+            if ($isCorrecaoAdmin) {
+                if ($operador === null || ! $operador->isAdmin()) {
+                    throw new DomainException(
+                        "A correção de um atendimento com status '"
+                        . Agendamento::rotuloStatus($statusAtual)
+                        . "' exige autorização de um Administrador."
+                    );
+                }
+
+                if (mb_strlen($justificativaLimpa, 'UTF-8') < 10) {
+                    throw new DomainException(
+                        'Informe uma justificativa auditável (mínimo de 10 caracteres) para realizar esta correção de status.'
+                    );
+                }
+
+                // Ao reabrir um agendamento cancelado para 'agendado', revalida o contexto e o limite de vagas normais
+                if ($statusAtual === 'cancelado' && $status === 'agendado') {
+                    $contexto = $this->validarContextoAtendimento(
+                        dataAgendamento: $agendamento->data_agendamento->toDateString(),
+                        turno: $agendamento->turno,
+                        dentistaId: $agendamento->dentista_id,
+                        especialidadeIdEsperada: (int) $agendamento->especialidade_id
+                    );
+
+                    if ($agendamento->tipo !== 'encaixe') {
+                        $this->validarDisponibilidadeVagaNormal(
+                            dentistaId: $contexto['dentista']->id,
+                            dataIso: $contexto['data'],
+                            turno: $contexto['turno'],
+                            capacidadeMaxima: (int) $contexto['grade']->vagas_padrao
+                        );
+                    }
+                }
+            }
+
+            $horarioAnterior = $agendamento->horario_chegada;
             $updateData = ['status' => $status];
 
             if ($status === 'presente') {
-                $updateData['horario_chegada'] = $horarioChegada ?? now()->format('H:i:s');
+                // Define o horário de chegada apenas se ainda não houver registro prévio, evitando sobrescrita indevida
+                if ($horarioAnterior === null) {
+                    $updateData['horario_chegada'] = ($horarioChegada !== null && trim($horarioChegada) !== '')
+                        ? trim($horarioChegada)
+                        : now()->format('H:i:s');
+                }
+            } elseif ($isCorrecaoAdmin && $statusAtual === 'presente' && $status === 'agendado') {
+                // Estorno administrativo explícito de chegada registrada por engano
+                $updateData['horario_chegada'] = null;
             }
 
             $agendamento->update($updateData);
+
+            if ($isCorrecaoAdmin || $justificativaLimpa !== '') {
+                Auditoria::create([
+                    'user_id' => $operador?->id ?? Auth::id(),
+                    'acao' => 'agendamentos.correcao_status',
+                    'tabela_afetada' => 'agendamentos',
+                    'registro_id' => (int) $agendamento->id,
+                    'dados_anteriores' => [
+                        'status' => $statusAtual,
+                        'horario_chegada' => $horarioAnterior,
+                    ],
+                    'dados_novos' => [
+                        'status' => $status,
+                        'horario_chegada' => $agendamento->horario_chegada,
+                        'justificativa' => $justificativaLimpa,
+                    ],
+                    'ip_address' => request()?->ip(),
+                    'user_agent' => request()?->userAgent(),
+                    'created_at' => now(),
+                ]);
+            }
 
             return $agendamento->fresh();
         });

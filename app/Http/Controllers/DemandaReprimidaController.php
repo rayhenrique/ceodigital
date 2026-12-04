@@ -99,46 +99,6 @@ class DemandaReprimidaController extends Controller
             'tipo' => ['nullable', 'in:normal,encaixe'],
         ]);
 
-        $dentista = Dentista::find((int) $dados['dentista_id']);
-        if ($dentista && (int) $dentista->especialidade_id !== (int) $demanda->especialidade_id) {
-            return back()->withInput()->with(
-                'error',
-                "O dentista selecionado (Dr(a). {$dentista->nome_completo}) não pertence à especialidade demandada ({$demanda->especialidade->nome})."
-            );
-        }
-
-        $dataCarbon = \Illuminate\Support\Carbon::parse($dados['data_agendamento']);
-        $diaSemana = $dataCarbon->dayOfWeekIso;
-
-        if ($diaSemana === 7) {
-            return back()->withInput()->with('error', 'O CEO não realiza agendamentos aos domingos.');
-        }
-
-        $gradeExiste = \App\Models\DentistaGrade::where('dentista_id', $dados['dentista_id'])
-            ->where('dia_semana', $diaSemana)
-            ->where('turno', $dados['turno'])
-            ->exists();
-
-        if (! $gradeExiste) {
-            $diasSemana = [
-                1 => 'Segunda-feira',
-                2 => 'Terça-feira',
-                3 => 'Quarta-feira',
-                4 => 'Quinta-feira',
-                5 => 'Sexta-feira',
-                6 => 'Sábado',
-            ];
-            $turnos = ['manha' => 'Manhã', 'tarde' => 'Tarde', 'noite' => 'Noite'];
-            $nomeDia = $diasSemana[$diaSemana] ?? "dia {$diaSemana}";
-            $nomeTurno = $turnos[$dados['turno']] ?? $dados['turno'];
-            $nomeDentista = $dentista ? "Dr(a). {$dentista->nome_completo}" : 'O dentista selecionado';
-
-            return back()->withInput()->with(
-                'error',
-                "{$nomeDentista} não possui escala cadastrada para {$nomeDia} no turno da {$nomeTurno}. Escolha uma data em que o profissional atenda ou utilize outra opção de agendamento."
-            );
-        }
-
         try {
             $agendamento = $this->agendamentoService->promoverDemandaReprimida(
                 demandaReprimidaId: $demanda->id,
@@ -160,11 +120,15 @@ class DemandaReprimidaController extends Controller
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Erro ao promover demanda reprimida: ' . $e->getMessage(), [
-                'exception' => $e,
+            // Registra apenas metadados técnicos (sem mensagem/bindings SQL que podem conter dados pessoais)
+            \Illuminate\Support\Facades\Log::error('Erro ao promover demanda reprimida.', [
+                'exception_class' => $e::class,
+                'code' => $e->getCode(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
             ]);
 
-            return back()->withInput()->with('error', 'Ocorreu um erro ao promover a solicitação: ' . $e->getMessage());
+            return back()->withInput()->with('error', 'Ocorreu um erro inesperado ao promover a solicitação. Tente novamente.');
         }
     }
 

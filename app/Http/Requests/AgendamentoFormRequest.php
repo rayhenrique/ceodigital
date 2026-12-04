@@ -19,7 +19,8 @@ class AgendamentoFormRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return ($this->user()?->status_ativo ?? false)
+            && ($this->user()?->isAdmin() || $this->user()?->isOperador());
     }
 
     /**
@@ -98,8 +99,13 @@ class AgendamentoFormRequest extends FormRequest
                 return;
             }
 
-            // Validação de compatibilidade da especialidade do profissional
+            // Validação de status ativo e compatibilidade da especialidade do profissional
             $dentista = Dentista::find($dentistaId);
+            if ($dentista && ! $dentista->status_ativo) {
+                $v->errors()->add('dentista_id', "Dr(a). {$dentista->nome_completo} está inativo(a) e não pode receber agendamentos.");
+                return;
+            }
+
             if ($dentista && $especialidadeId && (int) $dentista->especialidade_id !== (int) $especialidadeId) {
                 $v->errors()->add('dentista_id', 'O dentista selecionado não pertence à especialidade informada.');
             }

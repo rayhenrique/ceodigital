@@ -124,8 +124,18 @@
                         </div>
                     </div>
 
+                    @php
+                        $isUltimoAdmin = $user->isUltimoAdminAtivo();
+                    @endphp
+
+                    @if($isUltimoAdmin)
+                        <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                            <strong>Proteção contra bloqueio:</strong> Esta conta é o único administrador ativo no sistema e não pode ser desativada nem alterada para o perfil Operador até que outro administrador ativo exista.
+                        </div>
+                    @endif
+
                     <div class="flex items-center gap-2 pt-2">
-                        <input type="checkbox" id="status_ativo" name="status_ativo" value="1" {{ old('status_ativo', $user->status_ativo) ? 'checked' : '' }} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                        <input type="checkbox" id="status_ativo" name="status_ativo" value="1" {{ old('status_ativo', $user->status_ativo) ? 'checked' : '' }} {{ $isUltimoAdmin ? 'onclick=return(false)' : '' }} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
                         <label for="status_ativo" class="text-sm font-semibold text-slate-700">Conta Ativa e Habilitada</label>
                     </div>
 

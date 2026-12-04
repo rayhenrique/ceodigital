@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Models\Auditoria;
+use App\Services\AuditoriaService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
 
 class AuditoriaObserver
 {
     /**
-     * Atributos que devem ser mascarados ou ignorados por segurança nos registros de auditoria.
+     * Campos cujas alterações devem ser registradas apenas como indicador '[ALTERADO]',
+     * sem jamais trafegar valor anterior ou novo.
      *
      * @var list<string>
      */
-    protected array $camposProtegidos = [
+    protected array $camposCredenciais = [
         'password',
         'remember_token',
     ];
@@ -25,11 +25,12 @@ class AuditoriaObserver
      */
     public function created(Model $model): void
     {
-        $this->gravarAuditoria(
-            model: $model,
+        AuditoriaService::registrarEvento(
             acao: "{$model->getTable()}.criado",
+            tabelaAfetada: $model->getTable(),
+            registroId: (int) $model->getKey(),
             dadosAnteriores: null,
-            dadosNovos: $this->filtrarAtributos($model->getAttributes())
+            dadosNovos: AuditoriaService::sanitizarDados($model->getAttributes())
         );
     }
 
@@ -39,9 +40,9 @@ class AuditoriaObserver
     public function updated(Model $model): void
     {
         $alteracoes = $model->getChanges();
-        unset($alteracoes['updated_at']);
+        unset($alteracoes['updated_at'], $alteracoes['remember_token']);
 
-        if (empty($alteracoes)) {
+        if ($alteracoes === []) {
             return;
         }
 
@@ -49,18 +50,22 @@ class AuditoriaObserver
         $dadosNovos = [];
 
         foreach ($alteracoes as $campo => $novoValor) {
-            if (in_array($campo, $this->camposProtegidos, true)) {
+            if (in_array($campo, $this->camposCredenciais, true)) {
+                $dadosAnteriores[$campo] = '[PROTEGIDO]';
+                $dadosNovos[$campo] = '[ALTERADO]';
                 continue;
             }
+
             $dadosAnteriores[$campo] = $model->getOriginal($campo);
             $dadosNovos[$campo] = $novoValor;
         }
 
-        $this->gravarAuditoria(
-            model: $model,
+        AuditoriaService::registrarEvento(
             acao: "{$model->getTable()}.atualizado",
-            dadosAnteriores: $dadosAnteriores,
-            dadosNovos: $dadosNovos
+            tabelaAfetada: $model->getTable(),
+            registroId: (int) $model->getKey(),
+            dadosAnteriores: AuditoriaService::sanitizarDados($dadosAnteriores),
+            dadosNovos: AuditoriaService::sanitizarDados($dadosNovos)
         );
     }
 
@@ -69,53 +74,12 @@ class AuditoriaObserver
      */
     public function deleted(Model $model): void
     {
-        $this->gravarAuditoria(
-            model: $model,
+        AuditoriaService::registrarEvento(
             acao: "{$model->getTable()}.excluido",
-            dadosAnteriores: $this->filtrarAtributos($model->getAttributes()),
+            tabelaAfetada: $model->getTable(),
+            registroId: (int) $model->getKey(),
+            dadosAnteriores: AuditoriaService::sanitizarDados($model->getAttributes()),
             dadosNovos: null
         );
-    }
-
-    /**
-     * Registra o evento na tabela auditorias.
-     *
-     * @param array<string, mixed>|null $dadosAnteriores
-     * @param array<string, mixed>|null $dadosNovos
-     */
-    protected function gravarAuditoria(
-        Model $model,
-        string $acao,
-        ?array $dadosAnteriores,
-        ?array $dadosNovos
-    ): void {
-        Auditoria::create([
-            'user_id' => Auth::id(),
-            'acao' => $acao,
-            'tabela_afetada' => $model->getTable(),
-            'registro_id' => (int) $model->getKey(),
-            'dados_anteriores' => $dadosAnteriores,
-            'dados_novos' => $dadosNovos,
-            'ip_address' => request()?->ip(),
-            'user_agent' => request()?->userAgent(),
-            'created_at' => now(),
-        ]);
-    }
-
-    /**
-     * Remove atributos sensíveis dos dados a serem persistidos no log.
-     *
-     * @param array<string, mixed> $atributos
-     * @return array<string, mixed>
-     */
-    protected function filtrarAtributos(array $atributos): array
-    {
-        foreach ($this->camposProtegidos as $campo) {
-            if (array_key_exists($campo, $atributos)) {
-                $atributos[$campo] = '********';
-            }
-        }
-
-        return $atributos;
     }
 }

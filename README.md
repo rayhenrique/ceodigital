@@ -110,10 +110,14 @@ Acesse o MySQL pelo phpMyAdmin (`http://localhost/phpmyadmin`) ou via terminal e
 CREATE DATABASE IF NOT EXISTS ceodigital CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-#### 5. Executar Migrações e Alimentar a Base (Seeders)
-Execute o comando artisan para construir todas as 9 tabelas e popular especialidades odontológicas oficiais, UBSs e o usuário administrador:
+#### 5. Executar Migrações, Dados Estruturais e Criar Administrador
+Execute as migrações e popule os cadastros estruturais (especialidades odontológicas e UBSs):
 ```powershell
 php artisan migrate --seed
+```
+Em seguida, provisione sua conta administrativa de forma interativa (a senha digitada permanece oculta no terminal e contas existentes nunca são sobrescritas):
+```powershell
+php artisan admin:create
 ```
 
 #### 6. Instalar Dependências Frontend e Compilar
@@ -132,10 +136,7 @@ Acesse o sistema no navegador:
 👉 **URL Pública / Landing Page:** `http://127.0.0.1:8000`  
 👉 **Login do Sistema:** `http://127.0.0.1:8000/login`
 
-**Credenciais Administrativas Configuradas:**
-- **E-mail:** `rayhenrique@gmail.com`
-- **Senha:** `1508rcrc`
-*(Observação: a conta padrão do seeder inicial é `admin@ceodigital.gov.br` / `admin123`)*
+Utilize o e-mail e a senha definidos interativamente no comando `php artisan admin:create`.
 
 ---
 
@@ -171,9 +172,10 @@ O **CloudPanel** é um painel de controle gratuito de alto desempenho para servi
 
 ### 2.2 Passo a Passo no Terminal SSH da VPS
 
-Conecte-se via SSH ao servidor como `root` ou com o usuário do site criado:
+Conecte-se via SSH e opere sempre com o **usuário isolado do site** criado no CloudPanel (evitando arquivos com permissão de `root`):
 ```bash
-ssh root@IP_DA_SUA_VPS
+ssh ceodigital@IP_DA_SUA_VPS
+# Ou, caso conectado como root: su - ceodigital
 ```
 
 #### 1. Navegar até o diretório do site
@@ -181,24 +183,21 @@ ssh root@IP_DA_SUA_VPS
 cd /home/ceodigital/htdocs/ceodigital.seudominio.gov.br
 ```
 
-#### 2. Clonar ou Enviar o Código
-Se estiver utilizando Git:
+#### 2. Clonar o Código na Instalação Inicial
+Em uma instalação limpa recém-criada pelo CloudPanel, remova apenas o arquivo de exemplo padrão se existir e clone o repositório:
 ```bash
-# Limpa arquivos temporários padrões criados pelo CloudPanel caso existam
-rm -rf public/*
-
-# Clona o repositório
-git clone https://github.com/seu-usuario/ceodigital.git .
+rm -f index.html public/index.php
+git clone git@github.com:sua-organizacao/ceodigital.git .
 ```
-*(Ou envie os arquivos do projeto via SFTP/FileZilla para `/home/ceodigital/htdocs/ceodigital.seudominio.gov.br`)*.
 
 #### 3. Configurar as Variáveis de Ambiente de Produção
-Copie o arquivo `.env`:
+Copie o modelo `.env.example` e restrinja imediatamente suas permissões de leitura ao usuário do site:
 ```bash
 cp .env.example .env
+chmod 600 .env
 nano .env
 ```
-Configure com as credenciais criadas no CloudPanel e parâmetros de produção:
+Configure com as credenciais exclusivas geradas no CloudPanel e parâmetros de produção:
 ```ini
 APP_NAME="CEO Digital"
 APP_ENV=production
@@ -212,45 +211,50 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_DATABASE=ceodigital_db
 DB_USERNAME=ceodigital_user
-DB_PASSWORD=SUA_SENHA_SEGURA_DO_CLOUDPANEL
+DB_PASSWORD=<SENHA_FORTE_DEFINIDA_NO_CLOUDPANEL>
 
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
+SESSION_ENCRYPT=true
 ```
 Salve e saia (`Ctrl + O`, `Enter`, `Ctrl + X`).
 
-#### 4. Instalar Dependências PHP Otimizadas para Produção
+#### 4. Instalar Dependências PHP e Gerar `APP_KEY` (Apenas na 1ª Instalação)
 ```bash
 composer install --no-dev --optimize-autoloader
-php artisan key:generate --force
+php artisan key:generate
 ```
+> **Atenção:** Nunca execute `key:generate` novamente em ambientes já em operação, pois isso invalida sessões e dados criptografados existentes.
 
 #### 5. Compilar os Arquivos Frontend (Vite)
-Se o Node.js estiver instalado no servidor:
 ```bash
-npm install
+npm ci
 npm run build
 ```
-*(Alternativamente, você pode compilar em sua máquina local com `npm run build` e enviar a pasta `public/build` para o servidor).*
 
-#### 6. Executar as Migrações e Seeders em Produção
+#### 6. Executar Migrações, Dados Estruturais e Provisionar Administrador
 ```bash
 php artisan migrate --force
-php artisan db:seed --force
+
+# Apenas na instalação inicial (cadastros base sem usuários):
+php artisan db:seed --class=EspecialidadeSeeder --force
+php artisan db:seed --class=UbsSeeder --force
+
+# Provisionamento interativo seguro do administrador (senha oculta, sem sobrescrever contas):
+php artisan admin:create
 ```
 
 #### 7. Otimizar Caches do Laravel
-Em ambiente de produção, execute os comandos de cache para obter o desempenho máximo:
 ```bash
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
 
-#### 8. Ajustar Permissões de Arquivos e Pastas
-Para evitar erros `500` de permissão de escrita em logs e cache de templates:
+#### 8. Verificar Permissões Seguras
+Como todos os comandos foram executados com o usuário `ceodigital`, valide apenas as permissões restritas do `.env` e pastas de escrita:
 ```bash
-chown -R ceodigital:ceodigital /home/ceodigital/htdocs/ceodigital.seudominio.gov.br
+chmod 600 .env
 chmod -R 775 storage bootstrap/cache
 ```
 

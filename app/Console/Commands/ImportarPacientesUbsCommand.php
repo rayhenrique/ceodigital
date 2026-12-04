@@ -80,8 +80,8 @@ class ImportarPacientesUbsCommand extends Command
             return self::SUCCESS;
         } catch (Throwable $e) {
             $this->newLine();
-            $this->error("Erro durante a migração: {$e->getMessage()}");
-            $this->line($e->getTraceAsString());
+            // Evita expor bindings SQL/dados de pacientes no terminal ou em logs
+            $this->error('Erro durante a migração: ' . $e::class . " em {$e->getFile()}:{$e->getLine()}");
             return self::FAILURE;
         }
     }

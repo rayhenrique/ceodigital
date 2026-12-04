@@ -10,7 +10,10 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -26,7 +29,12 @@ class UserController extends Controller
         $role = $request->input('role');
 
         $users = User::query()
-            ->when($busca, fn ($q) => $q->where('name', 'like', "%{$busca}%")->orWhere('email', 'like', "%{$busca}%"))
+            ->when($busca, function ($q) use ($busca) {
+                $q->where(function ($sub) use ($busca) {
+                    $sub->where('name', 'like', "%{$busca}%")
+                        ->orWhere('email', 'like', "%{$busca}%");
+                });
+            })
             ->when($role, fn ($q) => $q->where('role', $role))
             ->orderBy('name')
             ->paginate(10)
@@ -74,20 +82,57 @@ class UserController extends Controller
     }
 
     /**
-     * Atualiza dados de acesso, perfil ou senha.
+     * Atualiza dados de acesso, perfil ou senha, protegendo o último administrador ativo.
      */
     public function update(UserFormRequest $request, User $user): RedirectResponse
     {
         $this->authorize('update', $user);
 
-        $dados = $request->safe()->except('password');
-        $dados['status_ativo'] = $request->boolean('status_ativo');
+        DB::transaction(function () use ($request, $user): void {
+            /** @var User $alvo */
+            $alvo = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-        if ($request->filled('password')) {
-            $dados['password'] = Hash::make($request->input('password'));
-        }
+            $dados = $request->safe()->except('password');
+            $novoStatusAtivo = $request->boolean('status_ativo');
+            $novoRole = (string) $dados['role'];
 
-        $user->update($dados);
+            $perdeAdminAtivo = $alvo->isAdmin()
+                && $alvo->status_ativo
+                && ($novoRole !== 'admin' || ! $novoStatusAtivo);
+
+            if ($perdeAdminAtivo) {
+                $outrosAdminsAtivos = User::where('role', 'admin')
+                    ->where('status_ativo', true)
+                    ->where('id', '!=', $alvo->id)
+                    ->lockForUpdate()
+                    ->count();
+
+                if ($outrosAdminsAtivos === 0) {
+                    abort(403, 'Operação proibida: não é permitido desativar ou remover o perfil administrativo do último administrador ativo do sistema.');
+                }
+            }
+
+            $dados['status_ativo'] = $novoStatusAtivo;
+
+            $revogarSessoes = ! $novoStatusAtivo;
+
+            if ($request->filled('password')) {
+                $dados['password'] = Hash::make((string) $request->input('password'));
+                $revogarSessoes = true;
+            }
+
+            $alvo->fill($dados);
+
+            if ($revogarSessoes) {
+                $alvo->setRememberToken(Str::random(60));
+            }
+
+            $alvo->save();
+
+            if ($revogarSessoes && $alvo->id !== Auth::id() && Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $alvo->id)->delete();
+            }
+        });
 
         return redirect()
             ->route('users.index')
@@ -95,15 +140,31 @@ class UserController extends Controller
     }
 
     /**
-     * Redefine a senha de um usuário pelo Administrador.
+     * Redefine a senha de um usuário pelo Administrador e revoga sessões anteriores do alvo.
      */
     public function resetPassword(ResetUserPasswordRequest $request, User $user): RedirectResponse
     {
         $this->authorize('resetPassword', $user);
 
-        $user->update([
-            'password' => Hash::make($request->validated('password')),
-        ]);
+        DB::transaction(function () use ($request, $user): void {
+            $user->forceFill([
+                'password' => Hash::make((string) $request->validated('password')),
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            if ($user->id !== Auth::id() && Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
+
+            // Registro explícito da redefinição administrativa (sem a senha)
+            \App\Services\AuditoriaService::registrarEvento(
+                'users.senha_redefinida_admin',
+                'users',
+                (int) $user->id,
+                null,
+                ['alvo_user_id' => $user->id]
+            );
+        });
 
         return redirect()
             ->route('users.index')
@@ -111,17 +172,40 @@ class UserController extends Controller
     }
 
     /**
-     * Remove um usuário do sistema, impedindo auto-exclusão.
+     * Remove um usuário do sistema, impedindo auto-exclusão, exclusão do último admin ativo e quebra de histórico.
      */
     public function destroy(User $user): RedirectResponse
     {
         $this->authorize('delete', $user);
 
-        if ($user->id === Auth::id()) {
-            return back()->with('error', 'Você não pode excluir sua própria conta de administrador.');
+        if ($user->agendamentos()->exists()) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', "Não é possível excluir o usuário '{$user->name}' pois existem agendamentos registrados por ele. Desative a conta em vez de excluí-la.");
         }
 
-        $user->delete();
+        DB::transaction(function () use ($user): void {
+            /** @var User $alvo */
+            $alvo = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($alvo->isAdmin() && $alvo->status_ativo) {
+                $outrosAdminsAtivos = User::where('role', 'admin')
+                    ->where('status_ativo', true)
+                    ->where('id', '!=', $alvo->id)
+                    ->lockForUpdate()
+                    ->count();
+
+                if ($outrosAdminsAtivos === 0) {
+                    abort(403, 'Operação proibida: não é permitido excluir o último administrador ativo do sistema.');
+                }
+            }
+
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $alvo->id)->delete();
+            }
+
+            $alvo->delete();
+        });
 
         return redirect()
             ->route('users.index')

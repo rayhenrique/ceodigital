@@ -67,8 +67,8 @@
                         Estado Anterior (Snapshot Original)
                     </div>
                     <div class="p-4 bg-slate-900 text-rose-300 font-mono text-xs overflow-x-auto max-h-96">
-                        @if(!empty($auditoria->dados_antigos))
-                            <pre>{{ json_encode($auditoria->dados_antigos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                        @if(!empty($auditoria->dados_anteriores_mascarados))
+                            <pre>{{ json_encode($auditoria->dados_anteriores_mascarados, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                         @else
                             <span class="text-slate-500 italic">Nenhum dado anterior (Registro criado).</span>
                         @endif
@@ -82,8 +82,8 @@
                         Novo Estado (Snapshot Persistido)
                     </div>
                     <div class="p-4 bg-slate-900 text-emerald-300 font-mono text-xs overflow-x-auto max-h-96">
-                        @if(!empty($auditoria->dados_novos))
-                            <pre>{{ json_encode($auditoria->dados_novos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                        @if(!empty($auditoria->dados_novos_mascarados))
+                            <pre>{{ json_encode($auditoria->dados_novos_mascarados, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                         @else
                             <span class="text-slate-500 italic">Nenhum dado novo (Registro excluído).</span>
                         @endif

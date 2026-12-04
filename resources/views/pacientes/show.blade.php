@@ -27,12 +27,14 @@
                     <svg class="w-4 h-4 me-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     Editar
                 </a>
-                <button type="button" 
-                        @click="$dispatch('abrir-modal-exclusao')"
-                        class="inline-flex items-center px-3.5 py-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-semibold text-xs uppercase tracking-wider hover:bg-rose-100 transition shadow-xs">
-                    <svg class="w-4 h-4 me-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    Excluir
-                </button>
+                @if(Auth::user()?->isAdmin())
+                    <button type="button" 
+                            @click="$dispatch('abrir-modal-exclusao')"
+                            class="inline-flex items-center px-3.5 py-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-semibold text-xs uppercase tracking-wider hover:bg-rose-100 transition shadow-xs">
+                        <svg class="w-4 h-4 me-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        Excluir
+                    </button>
+                @endif
                 <a href="{{ route('pacientes.index') }}" class="inline-flex items-center px-3 py-2 bg-slate-100 text-slate-600 rounded-lg font-semibold text-xs uppercase tracking-wider hover:bg-slate-200 transition">
                     Voltar
                 </a>
@@ -40,9 +42,7 @@
         </div>
     </x-slot>
 
-    <div class="py-8" x-data="{
-        deleteModalOpen: false
-    }" @abrir-modal-exclusao.window="deleteModalOpen = true">
+    <div class="py-8" x-data="{ deleteModalOpen: false }" @if(Auth::user()?->isAdmin()) @abrir-modal-exclusao.window="deleteModalOpen = true" @endif>
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <!-- Mensagens de Flash -->
@@ -278,7 +278,8 @@
 
         </div>
 
-        <!-- Modal de Confirmação de Exclusão -->
+        <!-- Modal de Confirmação de Exclusão (Exclusivo Admin) -->
+        @if(Auth::user()?->isAdmin())
         <div x-show="deleteModalOpen" 
              x-cloak 
              class="fixed inset-0 z-50 overflow-y-auto"
@@ -355,5 +356,6 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 </x-app-layout>

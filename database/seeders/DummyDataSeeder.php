@@ -15,8 +15,10 @@ use App\Models\Ubs;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 class DummyDataSeeder extends Seeder
 {
@@ -56,36 +58,54 @@ class DummyDataSeeder extends Seeder
      */
     public function run(): void
     {
+        if (App::environment('production')) {
+            throw new RuntimeException('DummyDataSeeder contém dados fictícios e não pode ser executado em produção.');
+        }
+
         $this->command?->info('Iniciando carga de dados fictícios para testes locais...');
 
-        // 1. Executa seeders base
+        // 1. Executa seeders estruturais base (sem credenciais fixas)
         $this->call([
-            AdminUserSeeder::class,
             EspecialidadeSeeder::class,
             UbsSeeder::class,
         ]);
 
         $adminUser = User::where('role', 'admin')->first();
-        $adminId = $adminUser ? $adminUser->id : 1;
+        if (! $adminUser) {
+            $adminUser = User::create([
+                'name' => 'Administrador Local (Fictício)',
+                'email' => 'admin.local@exemplo.local',
+                'password' => Hash::make(Str::password(24)),
+                'role' => 'admin',
+                'status_ativo' => true,
+            ]);
+            $adminUser->email_verified_at = now();
+            $adminUser->save();
+        }
+        $adminId = $adminUser->id;
 
-        // 2. Cria operadores para teste de perfis
+        // 2. Cria operadores fictícios sem sobrescrever contas existentes nem usar senhas previsíveis
         $operadores = [
-            ['name' => 'Ana Recepção', 'email' => 'operador@ceodigital.gov.br', 'role' => 'operador'],
-            ['name' => 'Carlos Regulação', 'email' => 'regulacao@ceodigital.gov.br', 'role' => 'operador'],
-            ['name' => 'Juliana Triagem', 'email' => 'triagem@ceodigital.gov.br', 'role' => 'operador'],
+            ['name' => 'Ana Recepção', 'email' => 'operador@exemplo.local', 'role' => 'operador'],
+            ['name' => 'Carlos Regulação', 'email' => 'regulacao@exemplo.local', 'role' => 'operador'],
+            ['name' => 'Juliana Triagem', 'email' => 'triagem@exemplo.local', 'role' => 'operador'],
         ];
 
         foreach ($operadores as $op) {
-            User::updateOrCreate(
+            $operador = User::firstOrCreate(
                 ['email' => $op['email']],
                 [
                     'name' => $op['name'],
-                    'password' => Hash::make('operador123'),
+                    'password' => Hash::make(Str::password(24)),
                     'role' => $op['role'],
                     'status_ativo' => true,
-                    'email_verified_at' => now(),
                 ]
             );
+
+            if ($operador->wasRecentlyCreated) {
+                $operador->email_verified_at = now();
+                $operador->save();
+            }
         }
 
         // 3. Cadastra Dentistas Especialistas e suas Grades Operacionais
@@ -437,6 +457,6 @@ class DummyDataSeeder extends Seeder
         $this->command?->info('- 8 Dentistas com escalas operacionais');
         $this->command?->info('- Dezenas de agendamentos no mês (Livre, Moderado, Quase Cheio, Lotado com Encaixes)');
         $this->command?->info('- 20 Pacientes na Fila de Espera (Demanda Reprimida)');
-        $this->command?->info('- Usuários de teste: admin@ceodigital.gov.br (admin123), operador@ceodigital.gov.br (operador123)');
+        $this->command?->info('- Para criar seu acesso administrativo real/local, execute: php artisan admin:create');
     }
 }

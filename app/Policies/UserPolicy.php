@@ -9,8 +9,19 @@ use App\Models\User;
 class UserPolicy
 {
     /**
+     * Bloqueia imediatamente qualquer ação para usuários inativos.
+     */
+    public function before(User $user, string $ability): ?bool
+    {
+        if (! $user->status_ativo) {
+            return false;
+        }
+
+        return null;
+    }
+
+    /**
      * Determina se o usuário pode visualizar a listagem de usuários do sistema.
-     * Exclusivo para administradores conforme RBAC.
      */
     public function viewAny(User $user): bool
     {
@@ -19,7 +30,6 @@ class UserPolicy
 
     /**
      * Determina se o usuário pode visualizar um determinado usuário.
-     * Administradores podem visualizar qualquer um; operadores apenas o próprio perfil.
      */
     public function view(User $user, User $model): bool
     {
@@ -28,7 +38,6 @@ class UserPolicy
 
     /**
      * Determina se o usuário pode cadastrar novos usuários.
-     * Exclusivo para administradores.
      */
     public function create(User $user): bool
     {
@@ -36,17 +45,15 @@ class UserPolicy
     }
 
     /**
-     * Determina se o usuário pode atualizar dados de um usuário.
-     * Administrador pode editar qualquer usuário; usuário comum apenas o próprio perfil.
+     * Determina se o usuário pode atualizar dados cadastrais/acesso de um usuário na gestão administrativa.
      */
     public function update(User $user, User $model): bool
     {
-        return $user->isAdmin() || $user->id === $model->id;
+        return $user->isAdmin();
     }
 
     /**
      * Determina se o usuário pode redefinir a senha de outro usuário.
-     * Exclusivo para administradores do sistema.
      */
     public function resetPassword(User $user, User $model): bool
     {
@@ -54,27 +61,23 @@ class UserPolicy
     }
 
     /**
-     * Determina se o usuário pode excluir um usuário.
-     * Apenas administradores podem excluir, mas nunca a si próprios para evitar lockout.
+     * Determina se o usuário pode excluir um usuário:
+     * exclusivo para administradores, vedada auto-exclusão e vedada exclusão do último administrador ativo.
      */
     public function delete(User $user, User $model): bool
     {
-        return $user->isAdmin() && $user->id !== $model->id;
+        return $user->isAdmin()
+            && $user->id !== $model->id
+            && ! $model->isUltimoAdminAtivo();
     }
 
-    /**
-     * Determina se o usuário pode restaurar o modelo.
-     */
     public function restore(User $user, User $model): bool
     {
         return $user->isAdmin();
     }
 
-    /**
-     * Determina se o usuário pode excluir permanentemente.
-     */
     public function forceDelete(User $user, User $model): bool
     {
-        return $user->isAdmin() && $user->id !== $model->id;
+        return $this->delete($user, $model);
     }
 }

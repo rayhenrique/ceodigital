@@ -230,7 +230,7 @@
                                     <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                     Como funciona a retenção?
                                 </div>
-                                O sistema já executa um expurgo automático diário às 03:00 para logs com mais de {{ $diasRetencaoPadrao }} dias. Você pode usar esta ferramenta para fazer uma limpeza antecipada imediata.
+                                O expurgo automático está desativado para preservar o histórico. A limpeza é manual, restrita a administradores e fica registrada na auditoria. Referência de retenção: {{ $diasRetencaoPadrao }} dias.
                             </div>
 
                             <div>

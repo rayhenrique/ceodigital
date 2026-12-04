@@ -191,10 +191,16 @@ class PacienteCrudTest extends TestCase
     }
 
     /**
-     * Testa exclusão com sucesso de paciente sem agendamentos nem demanda pendente.
+     * Testa exclusão com sucesso de paciente sem agendamentos nem demanda pendente (exclusivo Admin)
+     * e bloqueio 403 para perfil Operador.
      */
-    public function test_usuario_pode_excluir_paciente_sem_agendamentos(): void
+    public function test_apenas_admin_pode_excluir_paciente_sem_agendamentos(): void
     {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'status_ativo' => true,
+        ]);
+
         $paciente = Paciente::create([
             'nome_completo' => 'Paciente Para Excluir',
             'cpf' => '52998224725',
@@ -204,7 +210,14 @@ class PacienteCrudTest extends TestCase
             'ubs_id' => $this->ubs->id,
         ]);
 
-        $response = $this->actingAs($this->user)
+        // Operador recebe 403 Forbidden
+        $this->actingAs($this->user)
+            ->delete(route('pacientes.destroy', $paciente))
+            ->assertForbidden();
+        $this->assertDatabaseHas('pacientes', ['id' => $paciente->id]);
+
+        // Administrador exclui com sucesso
+        $response = $this->actingAs($admin)
             ->delete(route('pacientes.destroy', $paciente));
 
         $response->assertRedirect(route('pacientes.index'));
@@ -214,10 +227,15 @@ class PacienteCrudTest extends TestCase
     }
 
     /**
-     * Garante que paciente com agendamentos cadastrados NÃO pode ser excluído.
+     * Garante que paciente com agendamentos cadastrados NÃO pode ser excluído nem mesmo por Admin.
      */
     public function test_nao_permite_excluir_paciente_com_historico_de_agendamentos(): void
     {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'status_ativo' => true,
+        ]);
+
         $paciente = Paciente::create([
             'nome_completo' => 'Paciente Com Agenda',
             'cpf' => '52998224725',
@@ -252,7 +270,7 @@ class PacienteCrudTest extends TestCase
             'status' => 'agendado',
         ]);
 
-        $response = $this->actingAs($this->user)
+        $response = $this->actingAs($admin)
             ->delete(route('pacientes.destroy', $paciente));
 
         $response->assertRedirect(route('pacientes.index'));
@@ -262,10 +280,15 @@ class PacienteCrudTest extends TestCase
     }
 
     /**
-     * Garante que paciente com demanda reprimida aguardando NÃO pode ser excluído.
+     * Garante que paciente com demanda reprimida aguardando NÃO pode ser excluído nem mesmo por Admin.
      */
     public function test_nao_permite_excluir_paciente_com_demanda_reprimida_aguardando(): void
     {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'status_ativo' => true,
+        ]);
+
         $paciente = Paciente::create([
             'nome_completo' => 'Paciente Em Fila',
             'cpf' => '52998224725',
@@ -290,7 +313,7 @@ class PacienteCrudTest extends TestCase
             'data_solicitacao' => now()->format('Y-m-d'),
         ]);
 
-        $response = $this->actingAs($this->user)
+        $response = $this->actingAs($admin)
             ->delete(route('pacientes.destroy', $paciente));
 
         $response->assertRedirect(route('pacientes.index'));

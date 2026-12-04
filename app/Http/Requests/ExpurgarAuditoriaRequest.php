@@ -14,7 +14,7 @@ class ExpurgarAuditoriaRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() ?? false;
+        return ($this->user()?->status_ativo ?? false) && ($this->user()?->isAdmin() ?? false);
     }
 
     /**

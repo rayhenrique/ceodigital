@@ -20,6 +20,8 @@ class DentistaController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Dentista::class);
+
         $busca = $request->input('busca');
 
         $dentistas = Dentista::query()
@@ -41,6 +43,8 @@ class DentistaController extends Controller
      */
     public function create(): View
     {
+        $this->authorize('create', Dentista::class);
+
         $especialidades = Especialidade::ativas()->orderBy('nome')->get();
 
         return view('dentistas.create', compact('especialidades'));
@@ -51,6 +55,8 @@ class DentistaController extends Controller
      */
     public function store(DentistaFormRequest $request): RedirectResponse
     {
+        $this->authorize('create', Dentista::class);
+
         DB::transaction(function () use ($request) {
             $dados = $request->safe()->except('grades');
             $dados['status_ativo'] = $request->boolean('status_ativo', true);
@@ -81,6 +87,8 @@ class DentistaController extends Controller
      */
     public function show(Dentista $dentista): View
     {
+        $this->authorize('view', $dentista);
+
         $dentista->load([
             'especialidade',
             'grades' => fn ($q) => $q->orderBy('dia_semana')->orderBy('turno'),
@@ -95,6 +103,8 @@ class DentistaController extends Controller
      */
     public function edit(Dentista $dentista): View
     {
+        $this->authorize('update', $dentista);
+
         $dentista->load('grades');
         $especialidades = Especialidade::ativas()->orderBy('nome')->get();
 
@@ -106,6 +116,8 @@ class DentistaController extends Controller
      */
     public function update(DentistaFormRequest $request, Dentista $dentista): RedirectResponse
     {
+        $this->authorize('update', $dentista);
+
         DB::transaction(function () use ($request, $dentista) {
             $dados = $request->safe()->except('grades');
             $dados['status_ativo'] = $request->boolean('status_ativo');
@@ -114,7 +126,8 @@ class DentistaController extends Controller
 
             // Sincroniza grades operacionais
             if ($request->has('grades') && is_array($request->grades)) {
-                $dentista->grades()->delete();
+                // Exclusão individual para acionar o AuditoriaObserver em cada grade
+                $dentista->grades->each->delete();
 
                 foreach ($request->grades as $gradeData) {
                     if (! empty($gradeData['dia_semana']) && ! empty($gradeData['turno'])) {
@@ -139,6 +152,8 @@ class DentistaController extends Controller
      */
     public function destroy(Dentista $dentista): RedirectResponse
     {
+        $this->authorize('delete', $dentista);
+
         if ($dentista->agendamentos()->exists()) {
             return redirect()
                 ->route('dentistas.index')

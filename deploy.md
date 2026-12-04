@@ -1,372 +1,229 @@
-# 🚀 Guia Oficial de Deploy em Produção (VPS Hostinger + CloudPanel)
+# Guia de Deploy Seguro em Produção (VPS + CloudPanel)
 
-Este manual contém o passo a passo exato e testado para colocar o **CEO Digital** em produção na sua VPS da Hostinger utilizando o painel **CloudPanel**, com base nas configurações já iniciadas.
+Este manual descreve o procedimento seguro de implantação inicial e atualização contínua do **CEO Digital** em servidor Linux com **CloudPanel** (Nginx + PHP-FPM + MySQL 8.0+).
+
+> [!IMPORTANT]
+> **Política de Segurança:** Nunca armazene senhas reais, chaves privadas, tokens ou IPs sensíveis em arquivos versionados. Utilize sempre o cofre de senhas institucional e variáveis restritas no arquivo `.env` do servidor (`chmod 600 .env`).
 
 ---
 
-## 📋 Dados e Credenciais do Ambiente
+## 📋 Parâmetros de Referência do Ambiente
 
-| Parâmetro | Valor Configurado |
+| Parâmetro | Exemplo / Placeholder |
 | :--- | :--- |
-| **Painel CloudPanel** | `https://painel.sisgerp.com/` |
-| **IP do Servidor** | `72.60.142.2` |
-| **Domínio da Aplicação** | `ceodigital.kltecnologia.com` |
-| **Usuário Linux do Site** | `kltecnologia-ceodigital` |
-| **Diretório Raiz no Servidor** | `/home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com` |
-| **Diretório Público Web** | `/home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/public` |
-| **Versão do PHP** | `PHP 8.5` (ou 8.4) |
-| **Nome do Banco de Dados** | `ceodigital` |
-| **Usuário do Banco** | `ceodigital` |
-| **Senha do Banco** | `1508Cristiane@` |
-| **Repositório GitHub** | `https://github.com/rayhenrique/ceodigital.git` |
+| **Painel CloudPanel** | `https://painel.seudominio.gov.br:8443` |
+| **IP do Servidor** | `<IP_DA_VPS>` |
+| **Domínio da Aplicação** | `ceodigital.seudominio.gov.br` |
+| **Usuário Linux Isolado do Site** | `<USUARIO_DO_SITE>` (ex: `ceodigital-app`) |
+| **Diretório Raiz da Aplicação** | `/home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br` |
+| **Document Root (Público)** | `/home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br/public` |
+| **Versão do PHP** | `PHP 8.3+` |
+| **Banco de Dados / Usuário** | `<DB_DATABASE>` / `<DB_USERNAME>` |
+| **Senha do Banco de Dados** | `<DEFINIDA_EXCLUSIVAMENTE_NO_CLOUDPANEL_E_ENV>` |
 
 ---
 
-## ⚙️ FASE 1: Verificações no Painel Web (CloudPanel)
+## ⚙️ FASE 1: Preparação no CloudPanel
 
-Você já avançou muito bem nas telas do CloudPanel! Certifique-se apenas dos pontos abaixo:
-
-1. **Definições do Domínio**:
-   - Vá na aba **Definições** do site `ceodigital.kltecnologia.com`.
-   - Certifique-se de que o **Diretório raiz** está apontado para:
+1. **Criação do Site PHP (Laravel):**
+   - No CloudPanel, crie um site PHP com template **Laravel** e usuário isolado próprio (`<USUARIO_DO_SITE>`).
+   - Confirme que o **Document Root** aponta estritamente para o subdiretório `/public`:
      ```text
-     ceodigital.kltecnologia.com/public
+     /home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br/public
      ```
-   - Clique em **Salvar** se ainda não tiver salvo.
 
-2. **Banco de Dados MySQL**:
-   - Certifique-se de que o banco `ceodigital` com usuário `ceodigital` foi criado conforme a tela preenchida.
+2. **Banco de Dados MySQL:**
+   - Em **Databases -> Add Database**, crie o banco e um usuário exclusivo da aplicação com senha forte gerada aleatoriamente (mínimo de 24 caracteres).
+   - Conceda acesso apenas local (`127.0.0.1`).
 
-3. **Apontamento DNS (Importante)**:
-   - No gerenciador de DNS do domínio `kltecnologia.com` (Hostinger, Cloudflare ou Registro.br), crie o apontamento:
-     - **Tipo:** `A`
-     - **Nome / Host:** `ceodigital`
-     - **Valor / Destino:** `72.60.142.2`
-     - **TTL:** Padrão / Automático
+3. **DNS e HTTPS (Let's Encrypt):**
+   - Aponte o registro `A` do domínio para `<IP_DA_VPS>`.
+   - Na aba **SSL/TLS** do site no CloudPanel, emita e ative o certificado **Let's Encrypt** com redirecionamento HTTPS obrigatório.
 
 ---
 
-## 💻 FASE 2: Comandos no Terminal SSH da VPS
+## 🔐 FASE 2: Chave SSH de Deploy (Somente Leitura)
 
-Você já está conectado como **`root@sisgerp:~#`**. Execute os blocos de comandos abaixo em ordem:
-
-### 1. Acessar a pasta do site e limpar arquivos temporários do CloudPanel
-O CloudPanel cria uma pasta com arquivos de exemplo. Vamos entrar na pasta e limpá-la para receber o projeto do GitHub:
+Execute todos os passos de aplicação autenticado com o **usuário isolado do site** (nunca opere Git, Composer, NPM ou Artisan como `root`):
 
 ```bash
-cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-rm -rf * .* 2>/dev/null
+# Caso tenha conectado como root, alterne imediatamente para o usuário do site:
+su - <USUARIO_DO_SITE>
 ```
+
+1. **Gerar par de chaves Ed25519 com permissões restritas:**
+   ```bash
+   mkdir -p ~/.ssh && chmod 700 ~/.ssh
+   ssh-keygen -t ed25519 -C "deploy-ceodigital" -f ~/.ssh/id_ed25519
+   chmod 600 ~/.ssh/id_ed25519
+   chmod 644 ~/.ssh/id_ed25519.pub
+   ```
+
+2. **Cadastrar Deploy Key no GitHub:**
+   - Exiba a chave pública com `cat ~/.ssh/id_ed25519.pub`.
+   - No repositório privado no GitHub, acesse **Settings -> Deploy keys -> Add deploy key**.
+   - Cole a chave pública e **mantenha desmarcada** a opção *Allow write access* (acesso estritamente de leitura).
+
+3. **Validar a impressão digital oficial do GitHub antes do primeiro acesso:**
+   - Ao executar `ssh -T git@github.com`, confira se o fingerprint exibido corresponde à chave oficial Ed25519 publicada pelo GitHub (`SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`) antes de confirmar.
 
 ---
 
-### 2. Clonar o Repositório do GitHub
+## 💻 FASE 3: Instalação Inicial Segura (Apenas no 1º Deploy)
 
-```bash
-git clone https://github.com/rayhenrique/ceodigital.git .
-```
+> [!CAUTION]
+> Execute a Fase 3 **somente em uma instalação nova**. Nunca utilize `rm -rf` genérico em diretórios existentes nem regenere `APP_KEY` em ambientes já em produção.
 
-> [!NOTE]
-> Se o seu repositório for **Privado**, o Git solicitará usuário e senha:
-> - **Username:** `rayhenrique`
-> - **Password:** Utilize o seu **GitHub Personal Access Token (PAT)** com permissão `repo` (gere em *GitHub -> Settings -> Developer Settings -> Personal access tokens*).
->
-> *(Se o repositório estiver Público, ele clonará instantaneamente sem pedir senha).*
+1. **Verificar o diretório vazio do site e clonar o repositório:**
+   ```bash
+   cd /home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br
+   pwd && ls -la
+   ```
+   Caso exista apenas o arquivo inicial padrão criado pelo CloudPanel (`index.html` ou `public/index.php` de exemplo), remova-o pontualmente antes do `git clone`:
+   ```bash
+   rm -f index.html
+   git clone git@github.com:<ORGANIZACAO_OU_USUARIO>/ceodigital.git .
+   ```
 
----
+2. **Criar e proteger o arquivo `.env`:**
+   ```bash
+   cp .env.example .env
+   chmod 600 .env
+   nano .env
+   ```
+   Ajuste os valores de produção:
+   ```ini
+   APP_NAME="CEO Digital"
+   APP_ENV=production
+   APP_KEY=
+   APP_DEBUG=false
+   APP_URL=https://ceodigital.seudominio.gov.br
+   APP_TIMEZONE=America/Maceio
+   APP_LOCALE=pt_BR
+   APP_FALLBACK_LOCALE=pt_BR
+   APP_FAKER_LOCALE=pt_BR
 
-### 3. Criar e Configurar o Arquivo `.env` de Produção
+   LOG_CHANNEL=stack
+   LOG_DEPRECATIONS_CHANNEL=null
+   LOG_LEVEL=error
 
-Crie o arquivo `.env` copiando o modelo:
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=<DB_DATABASE>
+   DB_USERNAME=<DB_USERNAME>
+   DB_PASSWORD=<SENHA_FORTE_DEFINIDA_NO_CLOUDPANEL>
 
-```bash
-cp .env.example .env
-```
+   SESSION_DRIVER=database
+   SESSION_LIFETIME=120
+   SESSION_ENCRYPT=true
 
-Abra o arquivo para edição com o `nano`:
+   QUEUE_CONNECTION=database
+   CACHE_STORE=database
+   ```
 
-```bash
-nano .env
-```
+3. **Instalar dependências e gerar `APP_KEY` inicial:**
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   php artisan key:generate
+   ```
 
-Cole e ajuste as variáveis de produção exatamente conforme abaixo:
+4. **Compilar os assets de frontend:**
+   ```bash
+   npm ci
+   npm run build
+   ```
+   *(Em servidores sem Node.js, instale o Node LTS apenas a partir de pacotes oficiais verificados via GPG ou gere `public/build` em pipeline de CI).*
 
-```ini
-APP_NAME="CEO Digital"
-APP_ENV=production
-APP_KEY=
-APP_DEBUG=false
-APP_URL=https://ceodigital.kltecnologia.com
-APP_TIMEZONE=America/Maceio
-APP_LOCALE=pt_BR
-APP_FALLBACK_LOCALE=pt_BR
-APP_FAKER_LOCALE=pt_BR
+5. **Executar migrações e popular somente tabelas estruturais:**
+   ```bash
+   php artisan migrate --force
+   php artisan db:seed --class=EspecialidadeSeeder --force
+   php artisan db:seed --class=UbsSeeder --force
+   ```
 
-LOG_CHANNEL=stack
-LOG_DEPRECATIONS_CHANNEL=null
-LOG_LEVEL=error
+6. **Provisionar o Administrador Inicial (Interativo e com Senha Oculta):**
+   ```bash
+   php artisan admin:create
+   ```
+   - Informe nome, e-mail e digite a senha (a entrada fica oculta no terminal e **não** fica gravada no histórico do shell).
+   - O comando jamais sobrescreve ou redefine contas existentes.
 
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=ceodigital
-DB_USERNAME=ceodigital
-DB_PASSWORD=1508Cristiane@
+7. **Criar link de armazenamento, caches e permissões finais:**
+   ```bash
+   php artisan storage:link
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
 
-SESSION_DRIVER=database
-SESSION_LIFETIME=120
-SESSION_ENCRYPT=false
-
-QUEUE_CONNECTION=database
-CACHE_STORE=database
-```
-
-Para salvar no `nano`: pressione `Ctrl + O`, tecle `Enter`, e depois `Ctrl + X` para sair.
-
----
-
-### 4. Instalar Dependências do PHP (Composer)
-
-O Composer precisa rodar primeiro para criar a pasta `vendor/` necessária para os comandos `artisan`:
-
-```bash
-composer install --no-dev --optimize-autoloader
-```
-
----
-
-### 5. Gerar a Chave da Aplicação (`APP_KEY`)
-
-Após a instalação do Composer, gere a chave criptográfica do Laravel:
-
-```bash
-php artisan key:generate --force
-```
-
----
-
-### 6. Executar Migrações e Dados Iniciais do Banco de Dados
-
-Cria todas as tabelas (UBS, Pacientes, Especialidades, Dentistas, Agenda, Demanda Reprimida, Usuários, etc.) e cadastra as especialidades básicas e o usuário inicial:
-
-```bash
-php artisan migrate --seed --force
-```
+   chmod 600 .env
+   chmod -R 775 storage bootstrap/cache
+   ```
 
 ---
 
-### 7. Atualizar o Usuário Administrador no Banco
+## ⏱️ FASE 4: Agendador de Tarefas (Cron Job)
 
-Para garantir que a sua conta de administrador esteja ativa com seu e-mail e senha pessoal (`1508rcrc`), execute o comando abaixo no terminal da VPS:
-
-```bash
-php artisan tinker --execute="
-\$u = \App\Models\User::first();
-\$u->name = 'Ray Henrique';
-\$u->email = 'rayhenrique@gmail.com';
-\$u->password = \Illuminate\Support\Facades\Hash::make('1508rcrc');
-\$u->role = 'admin';
-\$u->status_ativo = true;
-\$u->save();
-echo 'ADMINISTRADOR CONFIGURADO COM SUCESSO: ' . \$u->email . PHP_EOL;
-"
-```
-
----
-
-### 8. Compilar os Arquivos Frontend (Vite / Tailwind / Alpine.js)
-
-Se o Node.js e NPM estiverem instalados na VPS, execute:
+No CloudPanel, na aba **Cron Jobs** do site (executando sob `<USUARIO_DO_SITE>`), cadastre a execução a cada minuto (`* * * * *`):
 
 ```bash
-npm install
-npm run build
-```
-
-> [!TIP]
-> Caso a VPS não possua Node.js instalado, você pode instalá-lo facilmente com:
-> `curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs`
-
----
-
-### 9. Criar Link Simbólico de Armazenamento e Caches de Alta Performance
-
-```bash
-php artisan storage:link
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+php /home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br/artisan schedule:run >> /dev/null 2>&1
 ```
 
 ---
 
-### 10. Ajustar Permissões de Arquivos e Pastas (CRUCIAL no CloudPanel)
+## 🔄 FASE 5: Procedimento Seguro de Atualização (Releases Futuras)
 
-No CloudPanel, o Nginx e o PHP-FPM rodam sob o usuário do site (`kltecnologia-ceodigital`). Portanto, todas as permissões devem pertencer a ele:
-
-```bash
-chown -R kltecnologia-ceodigital:kltecnologia-ceodigital /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-chmod -R 775 /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/storage
-chmod -R 775 /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/bootstrap/cache
-```
-
----
-
-## 🔒 FASE 3: SSL Grátis (HTTPS) no CloudPanel
-
-1. No CloudPanel, clique no site `ceodigital.kltecnologia.com`.
-2. Acesse a aba **SSL/TLS**.
-3. Clique em **Novo Certificado SSL**.
-4. Selecione **Let's Encrypt**.
-5. Clique em **Criar e Instalar**.
-6. Em poucos segundos o cadeado verde HTTPS estará ativo para o domínio!
-
----
-
-## ⏱️ FASE 4: Agendador de Tarefas do Laravel (Cron Job)
-
-Para que o Laravel processe filas, lembretes e rotinas automáticas de faltas e agendamentos:
-
-1. No CloudPanel, no site `ceodigital.kltecnologia.com`, acesse a aba **Cron Jobs**.
-2. Clique em **Adicionar Cron Job**.
-3. Preencha:
-   - **Minuto / Hora / Dia / Mês / Dia da semana:** `* * * * *` (A cada minuto)
-   - **Comando:**
-     ```bash
-     php /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/artisan schedule:run >> /dev/null 2>&1
-     ```
-4. Clique em **Salvar**.
-
----
-
-## 🔄 FASE 5: Repositório Privado e Deploy sem Senha
-
-Para tornar o repositório privado e rodar o deploy sem erros e **sem pedir usuário/senha**, a melhor prática da indústria é usar uma **Deploy Key (SSH)** com o `safe.directory` configurado no Git da VPS.
-
-### Passo 1: Tornar o Repositório Privado no GitHub
-1. Acesse o seu repositório: `https://github.com/rayhenrique/ceodigital`.
-2. Clique na aba **Settings** (Configurações).
-3. Role até o final da página até a seção **Danger Zone**.
-4. Em **Change repository visibility**, clique em **Change visibility** -> Selecione **Make private**.
-5. Confirme digitando o nome do repositório.
-
----
-
-### Passo 2: Configurar Chave SSH (Deploy Key) para o Usuário do Site
-
-No CloudPanel, a aplicação roda sob o usuário isolado do site (**`kltecnologia-ceodigital`**). Se gerarmos a chave ou rodarmos comandos como `root`, os arquivos e caches criados ficam com permissão de `root`, quebrando o PHP-FPM / Nginx com erro 500, e a chave SSH não é encontrada pelo usuário do site.
-
-Portanto, alterne para o usuário do site antes de configurar:
-
-#### 1. Alternar para o usuário do site
-Se estiver conectado via SSH como `root`:
-```bash
-su - kltecnologia-ceodigital
-```
-*(Você agora estará no diretório `/home/kltecnologia-ceodigital` como o usuário correto)*.
-
-#### 2. Gerar a chave SSH do usuário
-```bash
-ssh-keygen -t ed25519 -C "deploy-ceodigital"
-```
-*(Pressione `Enter` em todas as perguntas para salvar em `/home/kltecnologia-ceodigital/.ssh/id_ed25519` sem passphrase)*.
-
-#### 3. Exibir e copiar a chave pública
-```bash
-cat ~/.ssh/id_ed25519.pub
-```
-> Copie todo o conteúdo exibido (começa com `ssh-ed25519 AAAA...` e termina com `deploy-ceodigital`).
-
-#### 4. Cadastrar no GitHub
-- Acesse seu repositório privado no GitHub -> **Settings** -> **Deploy keys** (menu lateral esquerdo).
-- Clique em **Add deploy key**.
-- **Title:** `VPS Hostinger CloudPanel`
-- **Key:** Cole a chave pública copiada.
-- Deixe desmarcado "Allow write access" (apenas leitura é suficiente).
-- Clique em **Add key**.
-
-#### 5. Testar a conexão com o GitHub
-Ainda logado como `kltecnologia-ceodigital`:
-```bash
-ssh -T git@github.com
-```
-*(Digite `yes` quando perguntar "Are you sure you want to continue connecting...". O retorno esperado será: `Hi rayhenrique/ceodigital! You've successfully authenticated...`)*.
-
-#### 6. Atualizar a URL do repositório para SSH
-```bash
-cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-git remote set-url origin git@github.com:rayhenrique/ceodigital.git
-```
-
----
-
-### Passo 3: Executar o Deploy Automatizado (como usuário do site)
-
-Como você está executando como `kltecnologia-ceodigital`, todos os arquivos, dependências do composer, caches e builds do Vite já pertencerão nativamente ao usuário do CloudPanel:
+Armazene o script de atualização no diretório pessoal do usuário (`/home/<USUARIO_DO_SITE>/deploy.sh`), **fora** da árvore `htdocs/`, com permissão restrita (`chmod 700 ~/deploy.sh`):
 
 ```bash
-cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
-git pull origin main
-composer install --no-dev --optimize-autoloader
-php artisan migrate --force
-npm run build
-php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
+cat << 'EOF' > ~/deploy.sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-> [!TIP]
-> Executando como o usuário do site (`kltecnologia-ceodigital`), o comando `chown` não é necessário porque todos os novos arquivos criados já pertencem a ele automaticamente! Se você estiver como `root` e rodar deploys, teria que rodar `chown -R kltecnologia-ceodigital:kltecnologia-ceodigital .` para corrigir a propriedade.
+APP_DIR="/home/<USUARIO_DO_SITE>/htdocs/ceodigital.seudominio.gov.br"
+BACKUP_DIR="/home/<USUARIO_DO_SITE>/backups"
 
-#### Criar script de atualização rápida `deploy.sh`
-Para atualizar a aplicação a qualquer momento como `kltecnologia-ceodigital`, crie o script:
+mkdir -p "${BACKUP_DIR}"
+chmod 700 "${BACKUP_DIR}"
 
-```bash
-cat << 'EOF' > /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
-#!/bin/bash
-set -e
+cd "${APP_DIR}"
 
-echo "🚀 Iniciando deploy do CEO Digital..."
-cd /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com
+echo "1. Ativando modo de manutenção..."
+php artisan down --retry=60 || true
 
-echo "📥 Atualizando código do GitHub..."
-git pull origin main
+trap 'php artisan up || true' ERR
 
-echo "📦 Instalando dependências PHP..."
-composer install --no-dev --optimize-autoloader
+echo "2. Atualizando código via Fast-Forward..."
+git fetch origin main
+git merge --ff-only origin/main
 
-echo "🗄️ Executando migrações..."
+echo "3. Instalando dependências PHP de produção..."
+composer install --no-dev --optimize-autoloader --no-interaction
+
+echo "4. Executando migrações pendentes..."
 php artisan migrate --force
 
-echo "🎨 Compilando assets frontend..."
+echo "5. Compilando assets frontend..."
+npm ci
 npm run build
 
-echo "⚡ Otimizando caches da aplicação..."
+echo "6. Recarregando caches de configuração, rotas e views..."
 php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-echo "✅ Deploy concluído com sucesso!"
+chmod 600 .env
+
+echo "7. Retornando aplicação ao ar..."
+php artisan up
+
+echo "Deploy concluído com sucesso."
 EOF
 
-chmod +x /home/kltecnologia-ceodigital/htdocs/ceodigital.kltecnologia.com/deploy.sh
+chmod 700 ~/deploy.sh
 ```
 
-A partir de agora, logado como `kltecnologia-ceodigital`, basta rodar:
-```bash
-./deploy.sh
-```
-
----
-
-## ✅ Pronto para Acesso!
-
-Acesse o sistema pelo navegador:
-- 🌐 **Landing Page:** [https://ceodigital.kltecnologia.com](https://ceodigital.kltecnologia.com)
-- 🔐 **Login Institucional:** [https://ceodigital.kltecnologia.com/login](https://ceodigital.kltecnologia.com/login)
-
-**Credenciais Administrativas:**
-- **E-mail:** `rayhenrique@gmail.com`
-- **Senha:** `1508rcrc`
+> [!WARNING]
+> Antes de aplicar atualizações que contenham migrações estruturais relevantes, realize sempre um backup prévio do banco MySQL em diretório privado (`chmod 700 ~/backups`), fora do `htdocs/` e fora do repositório Git.

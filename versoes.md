@@ -6,12 +6,36 @@ Este documento registra todo o histórico de engenharia, melhorias arquiteturais
 
 ## 📌 Sumário de Versões
 
+- [v1.5.0 (04/12/2026) - Segurança, Integridade da Agenda, Autorização e Privacidade da Auditoria](#v150---04122026)
 - [v1.4.1 (04/12/2026) - Controles de Ordenação, Paginação Configurável e Totalizador na Demanda Reprimida](#v141---04122026)
 - [v1.4.0 (03/12/2026) - Busca Unificada de Pacientes na Demanda Reprimida](#v140---03122026)
 - [v1.3.0 (15/09/2026) - Módulo de Feriados, Recálculo da Taxa de Ocupação & Controle de Versões](#v130---15092026)
 - [v1.2.0 (12/09/2026) - Flexibilização SUS, Encaixes Extraordinários & Carga de Dados Real](#v120---12092026)
 - [v1.1.0 (08/09/2026) - Nova Arquitetura de Layout (Sidebar Fixa), Responsividade Total & Gestão de Acessos](#v110---08092026)
 - [v1.0.0 (05/09/2026) - Lançamento da Plataforma CEO Digital (Arquitetura SUS)](#v100---05092026)
+
+---
+
+## [v1.5.0] - 04/12/2026
+### 🎯 Foco: Endurecimento de Segurança, Integridade Operacional e LGPD
+
+#### 🔐 Credenciais
+- Removidas senhas/segredos fixos de seeders, `README.md` e `deploy.md`; `DummyDataSeeder` bloqueado em produção.
+- Novo comando `php artisan admin:create` (senha oculta, não redefine contas existentes).
+- `deploy.md` sem instruções destrutivas; revisão de `.gitignore` e `.env.example`.
+
+#### 📅 Agenda (`AgendamentoService`)
+- Validações centralizadas para `agendar()`, `realizarEncaixe()` e `promoverDemandaReprimida()`: feriados/recessos, dentista ativo e compatível, escala (`DentistaGrade`) obrigatória (removido fallback de 8 vagas), limite de vagas normais e rollback mantendo a demanda `aguardando`.
+- Máquina de estados de status (`TRANSICOES_OPERACIONAIS` / `TRANSICOES_CORRECAO_ADMIN`), preservação de `horario_chegada` e correções administrativas com justificativa auditada (`agendamentos.correcao_status`).
+
+#### 🛡️ Autorização
+- Policies para Paciente, UBS, Especialidade, Dentista, Feriado e Auditoria; `authorize()` nos FormRequests; UI condicionada ao perfil.
+- Middleware `active` revoga sessões de usuários desativados; proteção do último administrador ativo; recuperação de senha com throttle e resposta anti-enumeração.
+
+#### 🕵️ Auditoria / LGPD
+- Mascaramento de CPF, CNS, telefones, endereço, nascimento, observações, senhas e tokens nos novos registros, na visualização e no CSV (histórico preservado no banco, mascarado na exibição); proteção contra CSV injection.
+- Registros imutáveis; expurgo automático desativado (`AUDIT_AUTO_PRUNE_ENABLED=false`); exportação, expurgo (painel/CLI) e redefinição de senha auditados; throttle nas rotas sensíveis.
+- Observers em `Especialidade` e `Ubs`; exclusão de grades via Eloquent; logs de erro sem mensagens/bindings com dados pessoais.
 
 ---
 

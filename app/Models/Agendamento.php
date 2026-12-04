@@ -43,6 +43,60 @@ class Agendamento extends Model
     protected $table = 'agendamentos';
 
     /**
+     * Lista oficial de status permitidos para agendamentos.
+     *
+     * @var list<string>
+     */
+    public const STATUS_VALIDOS = [
+        'agendado',
+        'presente',
+        'em_atendimento',
+        'concluido',
+        'falta',
+        'cancelado',
+    ];
+
+    /**
+     * Rótulos legíveis dos status de agendamento.
+     *
+     * @var array<string, string>
+     */
+    public const STATUS_ROTULOS = [
+        'agendado' => 'Agendado',
+        'presente' => 'Na Recepção',
+        'em_atendimento' => 'Em Atendimento',
+        'concluido' => 'Concluído',
+        'falta' => 'Falta (Ausente)',
+        'cancelado' => 'Cancelado',
+    ];
+
+    /**
+     * Transições operacionais regulares permitidas no fluxo diário da recepção e consultório.
+     *
+     * @var array<string, list<string>>
+     */
+    public const TRANSICOES_OPERACIONAIS = [
+        'agendado' => ['presente', 'falta', 'cancelado'],
+        'presente' => ['em_atendimento', 'cancelado'],
+        'em_atendimento' => ['concluido', 'presente'],
+        'concluido' => [],
+        'falta' => [],
+        'cancelado' => [],
+    ];
+
+    /**
+     * Correções excepcionais permitidas exclusivamente para Administradores mediante justificativa auditável.
+     *
+     * @var array<string, list<string>>
+     */
+    public const TRANSICOES_CORRECAO_ADMIN = [
+        'presente' => ['agendado'],
+        'concluido' => ['em_atendimento'],
+        'falta' => ['agendado', 'presente', 'cancelado'],
+        'cancelado' => ['agendado'],
+    ];
+
+    /**
      * Atributos atribuíveis em massa.
      *
      * @var list<string>
@@ -104,6 +158,63 @@ class Agendamento extends Model
     public function scopePorDentista(Builder $query, int $dentistaId): Builder
     {
         return $query->where('dentista_id', $dentistaId);
+    }
+
+    /**
+     * Retorna o rótulo legível correspondente a um status.
+     */
+    public static function rotuloStatus(string $status): string
+    {
+        return self::STATUS_ROTULOS[$status] ?? ucfirst($status);
+    }
+
+    /**
+     * Verifica se uma transição faz parte do fluxo operacional regular.
+     */
+    public static function isTransicaoOperacionalPermitida(string $origem, string $destino): bool
+    {
+        return in_array($destino, self::TRANSICOES_OPERACIONAIS[$origem] ?? [], true);
+    }
+
+    /**
+     * Verifica se uma transição é permitida como correção administrativa auditável.
+     */
+    public static function isTransicaoCorrecaoAdmin(string $origem, string $destino): bool
+    {
+        return in_array($destino, self::TRANSICOES_CORRECAO_ADMIN[$origem] ?? [], true);
+    }
+
+    /**
+     * Indica se o agendamento pode ter chegada registrada na recepção.
+     */
+    public function podeRegistrarChegada(): bool
+    {
+        return $this->status === 'agendado' && $this->horario_chegada === null;
+    }
+
+    /**
+     * Indica se o agendamento pode ser cancelado no fluxo operacional regular.
+     */
+    public function podeCancelarOperacionalmente(): bool
+    {
+        return self::isTransicaoOperacionalPermitida((string) $this->status, 'cancelado');
+    }
+
+    /**
+     * Retorna as opções de destino disponíveis para correção administrativa deste agendamento.
+     *
+     * @return array<string, string>
+     */
+    public function opcoesCorrecaoAdmin(): array
+    {
+        $destinos = self::TRANSICOES_CORRECAO_ADMIN[(string) $this->status] ?? [];
+        $opcoes = [];
+
+        foreach ($destinos as $destino) {
+            $opcoes[$destino] = self::rotuloStatus($destino);
+        }
+
+        return $opcoes;
     }
 
     /**

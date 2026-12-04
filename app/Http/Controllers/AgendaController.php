@@ -115,26 +115,29 @@ class AgendaController extends Controller
                 ->withInput()
                 ->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Erro ao registrar agendamento: ' . $e->getMessage(), [
-                'exception' => $e,
+            // Registra apenas metadados técnicos (sem mensagem/bindings SQL que podem conter dados pessoais)
+            \Illuminate\Support\Facades\Log::error('Erro ao registrar agendamento.', [
+                'exception_class' => $e::class,
+                'code' => $e->getCode(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
             ]);
 
             return back()
                 ->withInput()
-                ->with('error', 'Ocorreu um erro ao processar o agendamento: ' . $e->getMessage());
+                ->with('error', 'Ocorreu um erro inesperado ao processar o agendamento. Tente novamente.');
         }
     }
 
     /**
      * Registra a chegada do paciente na recepção do CEO.
      */
-    public function registrarChegada(Agendamento $agendamento): RedirectResponse
+    public function registrarChegada(Request $request, Agendamento $agendamento): RedirectResponse
     {
         try {
-            $this->agendamentoService->atualizarStatusChegada(
+            $this->agendamentoService->registrarChegada(
                 agendamentoId: $agendamento->id,
-                status: 'presente',
-                horarioChegada: now()->format('H:i:s')
+                ator: $request->user()
             );
 
             return back()->with('success', 'Chegada do paciente registrada com sucesso!');
@@ -144,20 +147,23 @@ class AgendaController extends Controller
     }
 
     /**
-     * Atualização rápida do status do atendimento (chegada, em atendimento, concluído, falta, cancelado).
+     * Atualização controlada do status do atendimento (fluxo operacional ou correção administrativa auditável).
      */
     public function atualizarStatus(Request $request, Agendamento $agendamento): RedirectResponse|JsonResponse
     {
-        $request->validate([
+        $dados = $request->validate([
             'status' => ['required', 'in:agendado,presente,em_atendimento,concluido,falta,cancelado'],
             'horario_chegada' => ['nullable', 'date_format:H:i:s,H:i'],
+            'justificativa' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
             $atualizado = $this->agendamentoService->atualizarStatusChegada(
                 agendamentoId: $agendamento->id,
-                status: $request->input('status'),
-                horarioChegada: $request->input('horario_chegada')
+                status: (string) $dados['status'],
+                horarioChegada: $dados['horario_chegada'] ?? null,
+                ator: $request->user(),
+                justificativa: $dados['justificativa'] ?? null
             );
 
             if ($request->wantsJson() || $request->ajax()) {
@@ -179,13 +185,22 @@ class AgendaController extends Controller
     }
 
     /**
-     * Cancelamento ou exclusão de agendamento.
+     * Cancelamento controlado de agendamento respeitando as transições permitidas.
      */
-    public function destroy(Agendamento $agendamento): RedirectResponse
+    public function destroy(Request $request, Agendamento $agendamento): RedirectResponse
     {
-        $this->agendamentoService->atualizarStatusChegada($agendamento->id, 'cancelado');
+        try {
+            $this->agendamentoService->atualizarStatusChegada(
+                agendamentoId: $agendamento->id,
+                status: 'cancelado',
+                ator: $request->user(),
+                justificativa: is_string($request->input('justificativa')) ? $request->input('justificativa') : null
+            );
 
-        return back()->with('success', 'Agendamento cancelado com sucesso.');
+            return back()->with('success', 'Agendamento cancelado com sucesso.');
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     /**

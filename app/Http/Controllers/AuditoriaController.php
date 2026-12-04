@@ -24,6 +24,8 @@ class AuditoriaController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Auditoria::class);
+
         $filtros = $request->only(['tabela_afetada', 'acao', 'user_id', 'data_inicio', 'data_fim']);
 
         $auditorias = $this->auditoriaService
@@ -52,6 +54,8 @@ class AuditoriaController extends Controller
      */
     public function exportar(Request $request): StreamedResponse
     {
+        $this->authorize('export', Auditoria::class);
+
         $filtros = $request->only(['tabela_afetada', 'acao', 'user_id', 'data_inicio', 'data_fim']);
 
         return $this->auditoriaService->streamCsv($filtros);
@@ -62,9 +66,11 @@ class AuditoriaController extends Controller
      */
     public function expurgar(ExpurgarAuditoriaRequest $request): RedirectResponse
     {
+        $this->authorize('prune', Auditoria::class);
+
         $dias = (int) $request->validated('dias');
 
-        $removidos = $this->auditoriaService->expurgar($dias);
+        $removidos = $this->auditoriaService->expurgar($dias, (int) $request->user()->id, 'painel_admin');
 
         if ($removidos === 0) {
             return back()->with('info', "Nenhum registro de auditoria com mais de {$dias} dias foi encontrado para expurgo.");
@@ -78,6 +84,8 @@ class AuditoriaController extends Controller
      */
     public function show(Auditoria $auditoria): View
     {
+        $this->authorize('view', $auditoria);
+
         $auditoria->load('user');
 
         return view('auditorias.show', compact('auditoria'));

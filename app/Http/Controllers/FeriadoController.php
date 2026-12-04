@@ -18,6 +18,8 @@ class FeriadoController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Feriado::class);
+
         $ano = $request->filled('ano') ? (int) $request->input('ano') : (int) date('Y');
         $busca = $request->input('busca');
         $tipo = $request->input('tipo');
@@ -58,6 +60,8 @@ class FeriadoController extends Controller
      */
     public function create(): View
     {
+        $this->authorize('create', Feriado::class);
+
         return view('feriados.create');
     }
 
@@ -66,6 +70,8 @@ class FeriadoController extends Controller
      */
     public function store(FeriadoFormRequest $request): RedirectResponse
     {
+        $this->authorize('create', Feriado::class);
+
         $feriado = Feriado::create($request->validated());
 
         return redirect()
@@ -78,6 +84,8 @@ class FeriadoController extends Controller
      */
     public function edit(Feriado $feriado): View
     {
+        $this->authorize('update', $feriado);
+
         return view('feriados.edit', compact('feriado'));
     }
 
@@ -86,6 +94,8 @@ class FeriadoController extends Controller
      */
     public function update(FeriadoFormRequest $request, Feriado $feriado): RedirectResponse
     {
+        $this->authorize('update', $feriado);
+
         $feriado->update($request->validated());
 
         return redirect()
@@ -98,6 +108,8 @@ class FeriadoController extends Controller
      */
     public function destroy(Feriado $feriado): RedirectResponse
     {
+        $this->authorize('delete', $feriado);
+
         $descricao = $feriado->descricao;
         $ano = $feriado->data->year;
         $feriado->delete();
@@ -112,6 +124,8 @@ class FeriadoController extends Controller
      */
     public function importarNacionais(Request $request): RedirectResponse
     {
+        $this->authorize('create', Feriado::class);
+
         $ano = $request->filled('ano') ? (int) $request->input('ano') : (int) date('Y');
 
         $total = FeriadoSeeder::gerarFeriadosNacionaisParaAno($ano);

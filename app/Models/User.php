@@ -17,6 +17,16 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * Valores padrão de atributos para novas instâncias.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => 'operador',
+        'status_ativo' => true,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -68,6 +78,29 @@ class User extends Authenticatable
     public function isOperador(): bool
     {
         return $this->role === 'operador';
+    }
+
+    /**
+     * Retorna o rótulo legível do perfil de acesso.
+     */
+    public function getPerfilFormatadoAttribute(): string
+    {
+        return $this->isAdmin() ? 'Administrador' : 'Operador';
+    }
+
+    /**
+     * Verifica se este usuário é o último administrador ativo cadastrado no sistema.
+     */
+    public function isUltimoAdminAtivo(): bool
+    {
+        if (! $this->isAdmin() || ! $this->status_ativo) {
+            return false;
+        }
+
+        return ! static::where('role', 'admin')
+            ->where('status_ativo', true)
+            ->where('id', '!=', $this->id)
+            ->exists();
     }
 
     /**

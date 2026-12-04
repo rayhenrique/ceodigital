@@ -17,6 +17,8 @@ class UbsController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Ubs::class);
+
         $busca = $request->input('busca');
 
         $unidades = Ubs::query()
@@ -38,6 +40,8 @@ class UbsController extends Controller
      */
     public function create(): View
     {
+        $this->authorize('create', Ubs::class);
+
         return view('ubs.create');
     }
 
@@ -46,6 +50,8 @@ class UbsController extends Controller
      */
     public function store(UbsFormRequest $request): RedirectResponse
     {
+        $this->authorize('create', Ubs::class);
+
         $ubs = Ubs::create($request->validated());
 
         return redirect()
@@ -58,6 +64,8 @@ class UbsController extends Controller
      */
     public function show(Ubs $ub): View
     {
+        $this->authorize('view', $ub);
+
         $ub->load('pacientes');
         $ub->loadCount('pacientes');
 
@@ -69,6 +77,8 @@ class UbsController extends Controller
      */
     public function edit(Ubs $ub): View
     {
+        $this->authorize('update', $ub);
+
         $ub->loadCount('pacientes');
 
         return view('ubs.edit', ['ubs' => $ub]);
@@ -79,6 +89,8 @@ class UbsController extends Controller
      */
     public function update(UbsFormRequest $request, Ubs $ub): RedirectResponse
     {
+        $this->authorize('update', $ub);
+
         $ub->update($request->validated());
 
         return redirect()
@@ -91,6 +103,8 @@ class UbsController extends Controller
      */
     public function destroy(Ubs $ub): RedirectResponse
     {
+        $this->authorize('delete', $ub);
+
         if ($ub->pacientes()->exists()) {
             $total = $ub->pacientes()->count();
             return redirect()

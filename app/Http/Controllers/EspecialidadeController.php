@@ -17,6 +17,8 @@ class EspecialidadeController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Especialidade::class);
+
         $busca = $request->input('busca');
 
         $especialidades = Especialidade::query()
@@ -36,6 +38,8 @@ class EspecialidadeController extends Controller
      */
     public function create(): View
     {
+        $this->authorize('create', Especialidade::class);
+
         return view('especialidades.create');
     }
 
@@ -44,6 +48,8 @@ class EspecialidadeController extends Controller
      */
     public function store(EspecialidadeFormRequest $request): RedirectResponse
     {
+        $this->authorize('create', Especialidade::class);
+
         $dados = $request->validated();
         $dados['status_ativo'] = $request->boolean('status_ativo', true);
 
@@ -59,6 +65,8 @@ class EspecialidadeController extends Controller
      */
     public function edit(Especialidade $especialidade): View
     {
+        $this->authorize('update', $especialidade);
+
         $especialidade->loadCount(['dentistas', 'agendamentos', 'demandasReprimidas']);
 
         return view('especialidades.edit', compact('especialidade'));
@@ -69,6 +77,8 @@ class EspecialidadeController extends Controller
      */
     public function update(EspecialidadeFormRequest $request, Especialidade $especialidade): RedirectResponse
     {
+        $this->authorize('update', $especialidade);
+
         $dados = $request->validated();
         $dados['status_ativo'] = $request->boolean('status_ativo');
 
@@ -84,6 +94,8 @@ class EspecialidadeController extends Controller
      */
     public function destroy(Especialidade $especialidade): RedirectResponse
     {
+        $this->authorize('delete', $especialidade);
+
         $totalAgendados = $especialidade->agendamentos()->count();
         $totalFila = $especialidade->demandasReprimidas()->count();
         $totalDentistas = $especialidade->dentistas()->count();

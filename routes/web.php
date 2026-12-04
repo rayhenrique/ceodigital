@@ -27,10 +27,10 @@ Route::get('/', LandingPageController::class)->name('landing');
 
 /*
 |--------------------------------------------------------------------------
-| Rotas Autenticadas (Operadores e Administradores)
+| Rotas Autenticadas e Ativas (Operadores e Administradores)
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     // Dashboard Operacional
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -39,11 +39,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // Módulo de UBS
-    Route::resource('ubs', UbsController::class);
-
-    // Módulo de Pacientes (com busca reativa)
-    Route::resource('pacientes', PacienteController::class);
+    // Módulo de Pacientes (Rotina Operacional: leitura, busca, cadastro e atualização; exclusão restrita a Admin)
+    Route::resource('pacientes', PacienteController::class)->except(['destroy']);
 
     // Módulo de Agenda
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
@@ -69,7 +66,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/demanda-reprimida', [RelatorioController::class, 'demandaReprimida'])->name('demanda-reprimida');
     });
 
-    // Especialidades, Dentistas e Feriados (Visualização para Operadores)
+    // Consultas de Estrutura Clínica (Visualização permitida para Operadores)
+    Route::get('ubs', [UbsController::class, 'index'])->name('ubs.index');
     Route::get('especialidades', [EspecialidadeController::class, 'index'])->name('especialidades.index');
     Route::get('dentistas', [DentistaController::class, 'index'])->name('dentistas.index');
     Route::get('feriados', [FeriadoController::class, 'index'])->name('feriados.index');
@@ -80,10 +78,20 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Rotas Exclusivas do Administrador (Protegidas pelo Middleware 'admin')
+    | Rotas Exclusivas do Administrador (Protegidas pelo Middleware 'admin' e Policies)
     |--------------------------------------------------------------------------
     */
     Route::middleware('admin')->group(function () {
+        // Exclusão de Pacientes (Exclusivo Admin)
+        Route::delete('pacientes/{paciente}', [PacienteController::class, 'destroy'])->name('pacientes.destroy');
+
+        // Gestão de Unidades Básicas de Saúde - UBS (Exclusivo Admin)
+        Route::get('ubs/create', [UbsController::class, 'create'])->name('ubs.create');
+        Route::post('ubs', [UbsController::class, 'store'])->name('ubs.store');
+        Route::get('ubs/{ub}/edit', [UbsController::class, 'edit'])->name('ubs.edit');
+        Route::match(['put', 'patch'], 'ubs/{ub}', [UbsController::class, 'update'])->name('ubs.update');
+        Route::delete('ubs/{ub}', [UbsController::class, 'destroy'])->name('ubs.destroy');
+
         // Gestão de Especialidades (CRUD Completo)
         Route::get('especialidades/create', [EspecialidadeController::class, 'create'])->name('especialidades.create');
         Route::post('especialidades', [EspecialidadeController::class, 'store'])->name('especialidades.store');
@@ -111,13 +119,14 @@ Route::middleware('auth')->group(function () {
         Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
 
         // Trilha de Auditoria (RF24)
-        Route::get('auditorias/exportar', [AuditoriaController::class, 'exportar'])->name('auditorias.exportar');
-        Route::post('auditorias/expurgar', [AuditoriaController::class, 'expurgar'])->name('auditorias.expurgar');
+        Route::get('auditorias/exportar', [AuditoriaController::class, 'exportar'])->middleware('throttle:10,1')->name('auditorias.exportar');
+        Route::post('auditorias/expurgar', [AuditoriaController::class, 'expurgar'])->middleware('throttle:10,1')->name('auditorias.expurgar');
         Route::get('auditorias', [AuditoriaController::class, 'index'])->name('auditorias.index');
         Route::get('auditorias/{auditoria}', [AuditoriaController::class, 'show'])->name('auditorias.show');
     });
 
-    // Detalhes do Dentista (acessível para operadores e administradores)
+    // Visualização de detalhes (após rotas /create para preservar precedência de roteamento e resposta 403 em /create)
+    Route::get('ubs/{ub}', [UbsController::class, 'show'])->name('ubs.show');
     Route::get('dentistas/{dentista}', [DentistaController::class, 'show'])->name('dentistas.show');
 });
 

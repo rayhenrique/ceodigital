@@ -10,25 +10,27 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('ubs.edit', $ubs) }}" class="inline-flex items-center px-4 py-2 bg-teal-600 text-white rounded-lg font-semibold text-xs uppercase tracking-widest hover:bg-teal-700 transition shadow-xs">
-                    Editar UBS
-                </a>
-                
-                @if($ubs->pacientes_count > 0)
-                    <button type="button" 
-                            onclick="alert('Esta UBS possui {{ $ubs->pacientes_count }} paciente(s) vinculado(s) e não pode ser excluída. Transfira os pacientes antes de prosseguir.')" 
-                            class="inline-flex items-center px-4 py-2 bg-slate-100 text-slate-400 rounded-lg font-semibold text-xs uppercase tracking-widest cursor-not-allowed transition shadow-xs" 
-                            title="Não é possível excluir: existem pacientes vinculados">
-                        Excluir UBS
-                    </button>
-                @else
-                    <form method="POST" action="{{ route('ubs.destroy', $ubs) }}" onsubmit="return confirm('Deseja realmente excluir a UBS \'{{ addslashes($ubs->nome) }}\'? Esta ação é irreversível.')" class="inline">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold text-xs uppercase tracking-widest hover:bg-rose-700 transition shadow-xs">
+                @if(Auth::user()?->isAdmin())
+                    <a href="{{ route('ubs.edit', $ubs) }}" class="inline-flex items-center px-4 py-2 bg-teal-600 text-white rounded-lg font-semibold text-xs uppercase tracking-widest hover:bg-teal-700 transition shadow-xs">
+                        Editar UBS
+                    </a>
+                    
+                    @if($ubs->pacientes_count > 0)
+                        <button type="button" 
+                                onclick="alert('Esta UBS possui {{ $ubs->pacientes_count }} paciente(s) vinculado(s) e não pode ser excluída. Transfira os pacientes antes de prosseguir.')" 
+                                class="inline-flex items-center px-4 py-2 bg-slate-100 text-slate-400 rounded-lg font-semibold text-xs uppercase tracking-widest cursor-not-allowed transition shadow-xs" 
+                                title="Não é possível excluir: existem pacientes vinculados">
                             Excluir UBS
                         </button>
-                    </form>
+                    @else
+                        <form method="POST" action="{{ route('ubs.destroy', $ubs) }}" onsubmit="return confirm('Deseja realmente excluir a UBS \'{{ addslashes($ubs->nome) }}\'? Esta ação é irreversível.')" class="inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="inline-flex items-center px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold text-xs uppercase tracking-widest hover:bg-rose-700 transition shadow-xs">
+                                Excluir UBS
+                            </button>
+                        </form>
+                    @endif
                 @endif
 
                 <a href="{{ route('ubs.index') }}" class="inline-flex items-center px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg font-semibold text-xs uppercase tracking-widest hover:bg-slate-50 transition shadow-xs">
